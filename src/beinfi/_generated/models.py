@@ -76,11 +76,11 @@ class AccountPayout(BaseModel):
     payout_network: Optional[str] = Field(
         None, alias="payoutNetwork", examples=["base"]
     )
-    provider: Optional[Literal["wise", "spherepay"]] = None
+    provider: Optional[Literal["wise", "spherepay", "manual"]] = None
     provider_fee: Optional[str] = Field(
         None,
         alias="providerFee",
-        description="SpherePay's fee in paidCurrency, frozen at the send.",
+        description="The sending provider's fee in paidCurrency, frozen at the send; 0 when staff sent it by hand.",
         examples=["0.02"],
     )
     sent_at: datetime = Field(..., alias="sentAt")
@@ -214,6 +214,30 @@ class AccountReceivables(BaseModel):
     items: list[AccountReceivable]
 
 
+class AccountReferralsReward(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    booked_at: datetime = Field(..., alias="bookedAt")
+    currency: str = Field(..., pattern="^[A-Z]{3}$")
+    id: str
+    infi_fee: str = Field(..., alias="infiFee", examples=["6.64"])
+    net: str = Field(..., examples=["2.97"])
+    payment_id: str = Field(..., alias="paymentId")
+    referee_name: str = Field(..., alias="refereeName")
+    reward: str = Field(..., examples=["0.59"])
+    share: str = Field(..., examples=["20"])
+    stripe_fee: str = Field(..., alias="stripeFee", examples=["3.67"])
+
+
+class AccountReferralsTotal(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str
+    currency: str = Field(..., pattern="^[A-Z]{3}$")
+
+
 class AccountReservesBalance(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -247,36 +271,113 @@ class AccountReserves(BaseModel):
     )
 
 
-class AgentSignupAccount(BaseModel):
+class AffiliateCommission(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    account_name: str = Field(..., alias="accountName")
-    amount: Optional[str] = None
-    api_key_secret: str = Field(
+    currency: Optional[str] = Field(
+        None,
+        description="Fixed only: the sale currency it applies to; a sale in another currency earns nothing fixed",
+        examples=["BRL"],
+    )
+    type: Literal["percent", "fixed"]
+    value: str = Field(
         ...,
-        alias="apiKeySecret",
-        description="Test secret returned once. Store in server secrets.",
+        description="Up to two decimals; a percent is above 0 and up to 100",
+        examples=["30"],
     )
-    billing_cycle: Optional[str] = Field(None, alias="billingCycle")
-    currency: Optional[str] = None
-    dashboard_url: str = Field(..., alias="dashboardUrl")
-    intent: Optional[Literal["one-time", "crm", "usage-saas", "prepaid-ai-chat"]] = None
-    payment_link_url: Optional[str] = Field(None, alias="paymentLinkUrl")
-    pricing_model: Optional[str] = Field(None, alias="pricingModel")
-    product_id: str = Field(..., alias="productId")
-    publishable_key: str = Field(..., alias="publishableKey")
-    tenant_id: str = Field(..., alias="tenantId")
-    tenant_slug: str = Field(..., alias="tenantSlug")
 
 
-class AgentSignupChallenge(BaseModel):
+class AffiliateCommissionLineStore(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    challenge_id: str = Field(..., alias="challengeId")
-    delivery_status: Literal["unknown", "sent"] = Field(..., alias="deliveryStatus")
-    expires_at: datetime = Field(..., alias="expiresAt")
+    name: str
+    slug: str
+
+
+class AffiliateCommissionLine(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    affiliate: str = Field(..., description="The affiliate Account's name")
+    affiliate_id: str = Field(..., alias="affiliateId")
+    amount: str = Field(..., description="What is owed now")
+    buyer_email: Optional[str] = Field(
+        None, alias="buyerEmail", description="Only in the store's list"
+    )
+    code: str
+    currency: str
+    earned: str = Field(..., description="What the sale booked for the affiliate")
+    paid_at: Optional[datetime] = Field(None, alias="paidAt")
+    payment_id: str = Field(..., alias="paymentId")
+    product: str
+    release_after: Optional[datetime] = Field(None, alias="releaseAfter")
+    renewal: bool
+    reversed: str = Field(..., description="What refunds and disputes took back")
+    status: Literal["pending", "available", "in_payout", "paid", "reversed"] = Field(
+        ...,
+        description="pending until releaseAfter (or while the sale is held); available for the next fortnightly payout cycle; in_payout in a payout not sent yet; paid; reversed whole by refunds or disputes.\n",
+    )
+    store: AffiliateCommissionLineStore
+
+
+class AffiliateCommissionTotal(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    available: str
+    currency: str
+    in_payout: str = Field(..., alias="inPayout")
+    paid: str
+    pending: str
+
+
+class AffiliateMembershipLink(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    commission: AffiliateCommission
+    label: Optional[str] = None
+    product: str
+    url: str
+
+
+class AffiliateMembershipStore(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    name: str
+    slug: str
+
+
+class AffiliateReferral(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    currency: str
+    email: str
+    invoice_id: str = Field(..., alias="invoiceId")
+    paid_at: Optional[datetime] = Field(None, alias="paidAt")
+    product: str
+    total: str
+
+
+class AmendmentTerms(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    base_price: Optional[str] = Field(
+        None, alias="basePrice", description="Recurring price; absent when usage only."
+    )
+    commitment_amount: Optional[str] = Field(
+        None,
+        alias="commitmentAmount",
+        description="Minimum per period; absent when none.",
+    )
+    currency: str
+    product_version_id: str = Field(..., alias="productVersionId")
+    version: int
 
 
 class ApiKey(BaseModel):
@@ -294,7 +395,6 @@ class ApiKey(BaseModel):
     prefix: str = Field(..., examples=["sk_live"])
     revoked_at: Optional[datetime] = Field(None, alias="revokedAt")
     scopes: list[str]
-    tier: Literal["free", "pro", "enterprise"]
     value: Optional[str] = None
 
 
@@ -373,6 +473,41 @@ class AppearanceValue(BaseModel):
     value: str
 
 
+class BankTransferAccount(BaseModel):
+    """
+    BEINFI LTD's Wise account in one currency; only the fields that currency uses are set.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    account_holder: str = Field(..., alias="accountHolder")
+    account_number: Optional[str] = Field(None, alias="accountNumber")
+    bank_address: Optional[str] = Field(None, alias="bankAddress")
+    bank_name: Optional[str] = Field(None, alias="bankName")
+    iban: Optional[str] = None
+    routing_number: Optional[str] = Field(None, alias="routingNumber")
+    sort_code: Optional[str] = Field(None, alias="sortCode")
+    swift: Optional[str] = None
+
+
+class BankTransferInstructions(BaseModel):
+    """
+    What the buyer's bank needs. The amount is exact, to the cent: Infi recognises the transfer by it. The reference helps staff when a transfer arrives off by a cent.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    account: BankTransferAccount
+    amount: str = Field(..., examples=["99.99"])
+    currency: str = Field(..., examples=["USD"])
+    reference: str = Field(..., examples=["ACME INV-0012"])
+
+
 class BillingSettings(BaseModel):
     """
     The tenant's collection switches.
@@ -438,6 +573,29 @@ class CLITokenResponseTenant(BaseModel):
     slug: str
 
 
+class CartRecoveryReportTotal(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    currency: str
+    orders: int
+    total: str = Field(..., examples=["297.00"])
+
+
+class CartRecoveryReport(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    invoice_ids: list[str] = Field(
+        ...,
+        alias="invoiceIds",
+        description="The paid Orders in the window a reminder brought back.",
+    )
+    since: datetime
+    totals: list[CartRecoveryReportTotal]
+    until: datetime
+
+
 class CheckoutAction(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -484,7 +642,12 @@ class CheckoutChargeRequest(BaseModel):
         alias="autoTopup",
         description='The buyer of a credit package ticked "automatic top-up" (offered when `autoTopupAvailable`): the card is saved on the UK account under the mandate the charge returns, and the merchant\'s policy can then buy the package again with nobody present. Send it only when ticked; ignored on an offer that is not a credit package.\n',
     )
-    method: Literal["pix", "card"]
+    method: Literal["pix", "card", "bank_transfer", "crypto"]
+    postal_code: Optional[str] = Field(
+        None,
+        alias="postalCode",
+        description="With `bank_transfer` or `crypto` from the US or Canada: Stripe Tax places the sale by it. Missing there answers 422 `postal_code_required`.\n",
+    )
     remember: Optional[bool] = Field(
         None,
         description='Payer ticked "lembrar de mim": asks Infi to remember them as a person across stores. Never an authorization to charge a card. Send it only when ticked.\n',
@@ -580,6 +743,37 @@ class CheckoutMerchant(BaseModel):
     slug: str
 
 
+class CheckoutRecovery(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    buyer_country: Optional[str] = Field(None, alias="buyerCountry")
+    coupon_code: Optional[str] = Field(
+        None,
+        alias="couponCode",
+        description="The coupon the second reminder offered, still applicable.",
+    )
+    email: Optional[str] = None
+    live: bool = Field(
+        ...,
+        description="False when the checkout closed (paid, expired) or no reminder went to it.",
+    )
+    name: Optional[str] = None
+    option_id: Optional[str] = Field(None, alias="optionId")
+    phone: Optional[str] = None
+
+
+class CheckoutRecoveryToken(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    token: str = Field(
+        ...,
+        description="The token a cart-recovery reminder's link carries after the session id (#recover=<session>.<token>).",
+    )
+
+
 class CheckoutRememberOffer(BaseModel):
     """
     The "lembrar de mim" wording, rendered by the server so the version a buyer accepts names words they actually read.
@@ -673,13 +867,11 @@ class CommunityIntegration(BaseModel):
     )
     access_key: str = Field(..., alias="accessKey")
     created_at: datetime = Field(..., alias="createdAt")
-    external_id: str = Field(
-        ..., alias="externalId", description="Telegram chat id or Discord guild id."
-    )
+    external_id: str = Field(..., alias="externalId", description="Telegram chat id")
     id: str
     invite_url: Optional[str] = Field(None, alias="inviteUrl")
-    provider: Literal["telegram", "discord"]
-    role_id: Optional[str] = Field(None, alias="roleId")
+    provider: Literal["telegram", "discord", "github"]
+    role_id: Optional[str] = Field(None, alias="roleId", description="Discord role id")
     status: Literal["active", "disabled"]
     title: Optional[str] = None
 
@@ -1148,130 +1340,96 @@ class CreatedApiKey(ApiKey):
     )
 
 
-class CreatorHealthDetailHeldPayoutRow(BaseModel):
+class CreditNote(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    amount: str
-    created_at: datetime = Field(..., alias="createdAt")
-    currency: str
-    cycle: str
-    hold_reason: str = Field(..., alias="holdReason", examples=["creator_red"])
-    payout_id: str = Field(..., alias="payoutId")
+    amount: str = Field(..., description="What was credited")
+    description: str
+    id: str
+    invoice_id: str = Field(
+        ..., alias="invoiceId", description="The paid invoice credited."
+    )
+    issued_at: datetime = Field(..., alias="issuedAt")
+    on_invoice_id: str = Field(
+        ..., alias="onInvoiceId", description="The bill the credit sits on."
+    )
+    on_invoice_number: Optional[str] = Field(None, alias="onInvoiceNumber")
+    on_invoice_status: str = Field(
+        ..., alias="onInvoiceStatus", description="draft until that bill is issued."
+    )
 
 
-class CreatorHealthDetailPendingProduct(BaseModel):
+class CreditNoteList(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    name: str
-    product_id: str = Field(..., alias="productId")
-
-
-class CreatorHealthDetailReserveRelease(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    amount: str
-    currency: str
-    release_on: datetime = Field(..., alias="releaseOn")
-
-
-class CreatorHealthSummaryDebtItem(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    amount: str
-    currency: str
-
-
-class CreatorHealthSummaryMetricsVolumeItem(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    amount: str
-    currency: str
-    sales: int
-
-
-class CreatorHealthSummaryMetrics(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    dispute_rate: float = Field(..., alias="disputeRate")
-    disputes: int
-    disputes_lost: int = Field(..., alias="disputesLost")
-    disputes_won: int = Field(..., alias="disputesWon")
-    first_sale_at: datetime = Field(..., alias="firstSaleAt")
-    fraud_warnings: int = Field(..., alias="fraudWarnings")
-    refund_rate: float = Field(..., alias="refundRate")
-    refunds: int
-    sales: int
-    volume: list[CreatorHealthSummaryMetricsVolumeItem]
-    win_rate: float = Field(
+    credit_notes: list[CreditNote] = Field(..., alias="creditNotes")
+    remaining: str = Field(
         ...,
-        alias="winRate",
-        description="Won over decided disputes, null with none decided.",
+        description="What a credit note may still credit, as a decimal string: the total less the notes not on a voided bill and less what refunds and chargebacks already gave back. A note on a voided bill was refunded when the subscription ended.\n",
     )
-    window_days: int = Field(..., alias="windowDays", examples=[90])
 
 
-class CreatorHealthSummaryReserveItem(BaseModel):
+class CreditNoteRequest(BaseModel):
     model_config = ConfigDict(
+        extra="forbid",
         populate_by_name=True,
     )
-    currency: str
-    held: str
+    amount: str = Field(
+        ..., description="Decimal amount in the invoice's currency", examples=["5.00"]
+    )
+    reason: str = Field(
+        ..., description="Shown on the credit line of the next bill.", max_length=200
+    )
 
 
-class CreatorHealthSummaryScoreOverride(BaseModel):
+class CryptoInstructionsNetworkToken(BaseModel):
     model_config = ConfigDict(
+        extra="forbid",
         populate_by_name=True,
     )
-    at: datetime
-    by: str
-    reason: str
-    tier: Literal["new", "green", "yellow", "red"]
-
-
-class CreatorHealthSummaryScoreReason(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    code: str = Field(..., examples=["dispute_rate"])
-    level: Literal["yellow", "red"]
-    threshold: float
-    value: float
-
-
-class CreatorHealthSummaryScore(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    level: Literal["green", "yellow", "red"]
-    override: CreatorHealthSummaryScoreOverride
-    reasons: list[CreatorHealthSummaryScoreReason] = Field(
+    contract: str
+    decimals: int = Field(
         ...,
-        description="Every rule that fired, with the value and the threshold it crossed.",
+        description="The contract's decimals; the exact amount is sent in these units.",
+        examples=[6],
     )
-    tier: Literal["new", "green", "yellow", "red"]
+    symbol: str = Field(..., examples=["USDC"])
 
 
-class CreatorHealthSummary(BaseModel):
+class CryptoInstructionsNetwork(BaseModel):
     model_config = ConfigDict(
+        extra="forbid",
         populate_by_name=True,
     )
-    debt: list[CreatorHealthSummaryDebtItem] = Field(
+    chain_id: int = Field(
         ...,
-        description="What the creator owes the UK Ltd per currency; negative when the UK Ltd owes it.",
+        alias="chainId",
+        description="EIP-155 chain id a connected wallet switches to.",
+        examples=[8453],
     )
-    held_payouts: int = Field(..., alias="heldPayouts")
-    metrics: CreatorHealthSummaryMetrics
-    name: str
-    reserve: list[CreatorHealthSummaryReserveItem]
-    score: CreatorHealthSummaryScore
-    slug: str
-    tenant_id: str = Field(..., alias="tenantId")
+    label: str = Field(..., examples=["Base"])
+    name: str = Field(..., examples=["base"])
+    tokens: list[CryptoInstructionsNetworkToken]
+
+
+class CryptoInstructions(BaseModel):
+    """
+    What the buyer's wallet needs. The amount is exact to 6 decimals: Infi recognises the transfer by it, so a different amount is not matched. The network fee is the buyer's, on top. Valid until `expiresAt`.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    address: str = Field(..., examples=["0x00000000000000000000000000000000000beef1"])
+    amount: str = Field(..., examples=["29.000417"])
+    currency: str = Field(..., examples=["USD"])
+    expires_at: datetime = Field(..., alias="expiresAt")
+    networks: list[CryptoInstructionsNetwork]
+    payment_id: str = Field(..., alias="paymentId")
 
 
 class CustomerId(RootModel[str]):
@@ -1488,11 +1646,20 @@ class DiscoverProfile(BaseModel):
     status: Literal["off", "listed", "removed"]
 
 
-class DiscoverStaffAction(BaseModel):
+class ExpiringCredit(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    reason: str
+    expires_at: datetime = Field(..., alias="expiresAt")
+    meter: str
+    remaining: str = Field(..., description="Decimal string")
+
+
+class ExpiringCreditList(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    expiring: list[ExpiringCredit]
 
 
 class FacadeLinkDraftPreview(BaseModel):
@@ -1538,6 +1705,24 @@ class FromUsageRequest(BaseModel):
     to: datetime
 
 
+class FxRate(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    as_of: datetime = Field(
+        ...,
+        alias="asOf",
+        description="When the rate was read; a cached answer keeps its time for up to ten minutes.",
+    )
+    from_: Literal["USD", "BRL", "EUR", "GBP"] = Field(..., alias="from")
+    rate: str = Field(
+        ...,
+        description="Units of `to` per 1 `from`, a decimal string with eight places.",
+        examples=["0.18740000"],
+    )
+    to: Literal["USD", "BRL", "EUR", "GBP"]
+
+
 class HostedSiteDeploy(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1551,6 +1736,27 @@ class HostedSiteDeploy(BaseModel):
     files: Optional[int] = None
     finished_at: Optional[datetime] = Field(None, alias="finishedAt")
     status: Literal["deploying", "live", "failed"]
+
+
+class ImportedSubscriber(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    cancel_on_lemon_squeezy: bool = Field(..., alias="cancelOnLemonSqueezy")
+    email: str
+    external_id: str = Field(..., alias="externalId")
+    id: str
+    invitations: int
+    last_invited_at: Optional[datetime] = Field(None, alias="lastInvitedAt")
+    link_url: str = Field(..., alias="linkUrl")
+    name: Optional[str] = None
+    option_id: str = Field(..., alias="optionId")
+    option_name: str = Field(..., alias="optionName")
+    plan: str
+    product_id: str = Field(..., alias="productId")
+    product_name: str = Field(..., alias="productName")
+    renews_at: datetime = Field(..., alias="renewsAt")
+    state: Literal["not_invited", "invited", "subscribed", "link_used", "expired"]
 
 
 class IncludedUnit(BaseModel):
@@ -1799,6 +2005,128 @@ class LegalSellerView(BaseModel):
     name: str = Field(..., examples=["BEINFI LTD"])
 
 
+class LicenseInstance(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    created_at: datetime = Field(..., alias="createdAt")
+    deactivated_at: Optional[datetime] = Field(None, alias="deactivatedAt")
+    id: str
+    name: str
+
+
+class LicenseActivateRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    instance_name: str = Field(..., max_length=255)
+    license_key: str
+
+
+class LicenseAnswerInstance(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    created_at: datetime
+    id: str
+    name: str
+
+
+class LicenseAnswerLicenseKey(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    activation_limit: int
+    activation_usage: int
+    created_at: datetime
+    expires_at: datetime
+    id: str
+    key: str
+    status: Literal["inactive", "active", "expired", "disabled"]
+    test_mode: bool
+
+
+class LicenseAnswerMeta(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    customer_email: Optional[str] = Field(None, description="Only for an sk_")
+    customer_id: Optional[str] = None
+    customer_name: Optional[str] = Field(None, description="Only for an sk_")
+    order_id: Optional[str] = None
+    product_id: Optional[str] = None
+    product_name: str
+    store_id: str
+
+
+class LicenseAnswer(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    error: str = Field(..., description="Lemon Squeezy's sentence")
+    error_code: Optional[str] = Field(
+        None,
+        description="Infi's stable code: license_key_not_found, license_instance_not_found, license_key_disabled, license_key_expired, license_activation_limit, license_key_required, license_instance_name_required, license_instance_id_required, license_keys_not_available",
+    )
+    instance: Optional[LicenseAnswerInstance] = None
+    license_key: Optional[LicenseAnswerLicenseKey] = None
+    meta: Optional[LicenseAnswerMeta] = None
+
+
+class LicenseDeactivateRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    instance_id: str
+    license_key: str
+
+
+class LicensePolicy(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    activation_limit: Optional[int] = Field(
+        None,
+        alias="activationLimit",
+        description="Instances one key may hold; null for unlimited",
+        ge=1,
+        le=10000,
+    )
+    validity: Literal["lifetime", "days", "subscription"]
+    validity_days: Optional[int] = Field(
+        None, alias="validityDays", description="Required for `days`", ge=1, le=36500
+    )
+
+
+class LicenseValidateRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    instance_id: Optional[str] = None
+    license_key: str
+
+
+class LicensesActivateResponse(LicenseAnswer):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    activated: bool
+
+
+class LicensesDeactivateResponse(LicenseAnswer):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    deactivated: bool
+
+
+class LicensesValidateResponse(LicenseAnswer):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    valid: bool
+
+
 class LinkAppearance(BaseModel):
     """
     A checkout link's own look: `accentColor` is its button. On a write, an absent field is left alone and "" clears it (inherit again).
@@ -1882,11 +2210,30 @@ class LinksSaveDraftPath(BaseModel):
     )
 
 
+class MeterUsageDimension(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    listed: bool
+    total_amount: str = Field(..., alias="totalAmount")
+    total_value: str = Field(..., alias="totalValue")
+    value: str
+
+
 class MeterUsage(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     currency: Optional[str] = None
+    dimension_key: Optional[str] = Field(
+        None,
+        alias="dimensionKey",
+        description="Set when the meter's price is split by an event property.",
+    )
+    dimensions: Optional[list[MeterUsageDimension]] = Field(
+        None,
+        description='The split, as the bill will show it. `listed` false is the remainder rated at the price\'s own rate (value "" ). `totalAmount` is their sum.\n',
+    )
     event_count: int = Field(..., alias="eventCount")
     meter: str
     meter_id: str = Field(..., alias="meterId")
@@ -1977,28 +2324,20 @@ class MorAdmissionViewKyc(BaseModel):
     status: Optional[Literal["skipped", "pending", "passed", "failed"]]
 
 
-class MorAgreement(BaseModel):
+class MorAdmissionView1(BaseModel):
+    """
+    A lower price for a while: `marginPercent` replaces the agreement's percentage on Orders frozen between `startsAt` and `endsAt`; the fixed amount stays the agreement's. A referred Account gets 6% for 12 months from its approval (`reason` referral, ADR 0083); the launch offer of ADR 0080 (`launch_2027`) is history. Null when the Account has none; `active` is false once it ended or was revoked.
+
+    """
+
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    id: str
-    margin_fixed: dict[str, str] = Field(
-        ...,
-        alias="marginFixed",
-        description='The fixed part of the margin, charged once per paid Order, keyed by ISO 4217 currency, as a decimal string (e.g. `{"USD": "0.50"}`). A currency missing here has no fixed amount decided.\n',
-    )
-    margin_percent: Optional[str] = Field(
-        ...,
-        alias="marginPercent",
-        description="Infi's margin as a percentage of the total charged, tax included (ADR 0022), a decimal string. Null until decided.",
-    )
-    terms_digest: str = Field(..., alias="termsDigest")
-    terms_text: Optional[str] = Field(
-        ...,
-        alias="termsText",
-        description="The terms the digest identifies (Markdown), when the repository holds that text (2026-10-17: the rolling reserve of ADR 0027 and the dispute fee at cost of ADR 0020). Null for a revision whose text is not held.\n",
-    )
-    version: int
+    active: bool
+    ends_at: datetime = Field(..., alias="endsAt")
+    margin_percent: str = Field(..., alias="marginPercent", examples=["6.0000"])
+    reason: Literal["referral", "launch_2027"]
+    starts_at: datetime = Field(..., alias="startsAt")
 
 
 class MorApplication(BaseModel):
@@ -2013,24 +2352,6 @@ class MorApplication(BaseModel):
     country: str
     legal_name: str = Field(..., alias="legalName")
     tax_id: str = Field(..., alias="taxId")
-
-
-class MorDecision(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    decision_reason: Optional[str] = Field(..., alias="decisionReason")
-    status: Literal["approved", "rejected"]
-    tenant_id: str = Field(..., alias="tenantId")
-
-
-class MorDecisionInput(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    reason: Optional[str] = Field(
-        None, description="Required to reject; optional note on approve."
-    )
 
 
 class MorEligibilityAnswers(BaseModel):
@@ -2076,6 +2397,37 @@ class MorEligibilityIssue(BaseModel):
     field: str
 
 
+class MorFeeCondition(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    active: bool
+    ends_at: datetime = Field(..., alias="endsAt")
+    id: str
+    margin_fixed: Optional[str] = Field(
+        ..., alias="marginFixed", description="Null keeps the method's fixed amount."
+    )
+    margin_percent: str = Field(..., alias="marginPercent", examples=["4.0000"])
+    payment_method: Optional[
+        Literal["card", "bank_transfer", "crypto", "pix", "boleto"]
+    ] = Field(..., alias="paymentMethod", description="Null covers every method.")
+    reason: Literal["referral", "negotiated", "launch_2027"]
+    revoked_at: Optional[datetime] = Field(..., alias="revokedAt")
+    starts_at: datetime = Field(..., alias="startsAt")
+
+
+class MorMethodRate(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    currency: str = Field(..., pattern="^[A-Z]{3}$")
+    margin_fixed: str = Field(..., alias="marginFixed", examples=["0.00"])
+    margin_percent: str = Field(..., alias="marginPercent", examples=["1.0000"])
+    payment_method: Literal["card", "bank_transfer", "crypto", "pix", "boleto"] = Field(
+        ..., alias="paymentMethod"
+    )
+
+
 class MorPolicy(BaseModel):
     """
     The product policy in force (ADR 0026) and the version this Account accepted.
@@ -2091,6 +2443,10 @@ class MorPolicy(BaseModel):
 
 
 class MorRegistrationAddress(BaseModel):
+    """
+    Address of a registration saved before 2026-11-18; no longer asked. When sent, it needs line1 and city.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
         populate_by_name=True,
@@ -2104,7 +2460,7 @@ class MorRegistrationAddress(BaseModel):
 
 class MorRegistration(BaseModel):
     """
-    The Account's registration (ADR 0063): who sells, the same in every country. `document` is the CPF (individual) or CNPJ (company) with its check digits in Brazil (`country` BR), and the tax id (3 to 40 characters) elsewhere. The bank account the Account is paid in is not part of it: it is the Wise beneficiary's, added later.
+    The Account's registration (ADR 0063): who sells and where, the same in every country. `document` is the CPF (individual) or CNPJ (company) with its check digits in Brazil (`country` BR), and the tax id (3 to 40 characters) elsewhere. `storeName`, `website` and `description` are required when saving (422 naming each); a registration saved before they were asked has none and carries `email` and `address` instead. The bank account the Account is paid in is not part of it: it is the Wise beneficiary's, added later.
 
     """
 
@@ -2112,27 +2468,69 @@ class MorRegistration(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
-    address: MorRegistrationAddress
+    address: Optional[MorRegistrationAddress] = Field(
+        None,
+        description="Address of a registration saved before 2026-11-18; no longer asked. When sent, it needs line1 and city.",
+    )
     country: str = Field(..., description="ISO 3166-1 alpha-2", pattern="^[A-Za-z]{2}$")
+    description: Optional[str] = Field(
+        None, description="What the business does and sells.", max_length=1000
+    )
     document: str = Field(..., max_length=40, min_length=3)
     email: Optional[str] = Field(
         None,
-        description="Contact e-mail. Required when saving (422 `email`); absent on a registration saved before it was asked.",
+        description="Contact e-mail of a registration saved before 2026-11-18; no longer asked.",
     )
     entity_type: Literal["individual", "company"] = Field(..., alias="entityType")
     legal_name: str = Field(..., alias="legalName", max_length=200)
+    store_name: Optional[str] = Field(
+        None,
+        alias="storeName",
+        description="The store's or product's name.",
+        max_length=200,
+    )
+    website: Optional[str] = Field(
+        None,
+        description="Where it sells: a site, a social profile or an Infi page. One typed without a scheme gets https.",
+        max_length=500,
+    )
 
 
 class MorSaleSplit(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    consideration: str = Field(
-        ..., description="What the Account is owed for the sale."
+    commission: str = Field(
+        ...,
+        description="What the sale's affiliate earned, out of what the Account is owed; 0.00 without one.",
     )
+    condition_ends_at: Optional[datetime] = Field(
+        None, alias="conditionEndsAt", description="When that condition ends."
+    )
+    consideration: str = Field(..., description="What the Account is owed for the sale")
     currency: str
+    fee_condition: Optional[Literal["referral", "negotiated", "launch_2027"]] = Field(
+        None,
+        alias="feeCondition",
+        description="The seller condition that lowered the fee; null when the payment method's rate set it.",
+    )
     held: bool
     margin: str = Field(..., description="Infi's margin.")
+    margin_percent: Optional[str] = Field(
+        None,
+        alias="marginPercent",
+        description="The percentage the sale was booked at (ADR 0084).",
+    )
+    processor_fee: Optional[str] = Field(
+        ...,
+        alias="processorFee",
+        description="Stripe's fee on the sale in its currency, taken off `consideration` when passed through; null until Stripe reports it.\n",
+    )
+    processor_fee_pass_through: bool = Field(
+        ...,
+        alias="processorFeePassThrough",
+        description="The seller bears Stripe's real fee on this sale (ADR 0087).",
+    )
     sale: str = Field(..., description="Charged total without tax.")
 
 
@@ -2208,25 +2606,6 @@ class NotificationSubscription(BaseModel):
     id: str
 
 
-class OptionUsagePrice(BaseModel):
-    """
-    The price of one of the product's meters on an option.
-    """
-
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    meter_id: str = Field(..., alias="meterId")
-    model: Literal["per_unit", "tiered", "volume", "package"]
-    tiers: Optional[list[dict[str, Any]]] = Field(
-        None,
-        description="Bands for tiered, volume and package ({upTo, unitAmount, flatAmount, size}).",
-    )
-    unit_amount: Optional[str] = Field(
-        None, alias="unitAmount", description="Decimal string, for per_unit."
-    )
-
-
 class OverviewMetricsActivityItem(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2293,6 +2672,60 @@ class PaymentId(RootModel[str]):
         description="A payment's id. Starts with `pay_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
         examples=["pay_585vbbvnwDyuyeA3MTOitd"],
         pattern="^pay_[0-9A-Za-z]{22}$",
+    )
+
+
+class PaymentLinkChoice(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    billing_cycle: Optional[Literal["weekly", "monthly", "annual"]] = Field(
+        None, alias="billingCycle"
+    )
+    currency: str
+    image_url: Optional[str] = Field(
+        None, alias="imageUrl", description="The product's first image."
+    )
+    option_id: str = Field(..., alias="optionId")
+    option_name: str = Field(..., alias="optionName")
+    price: Optional[str] = Field(None, description="The option's current base price")
+    pricing_model: Literal["subscription", "one_time", "usage", "prepaid"] = Field(
+        ..., alias="pricingModel"
+    )
+    product_name: str = Field(..., alias="productName")
+
+
+class PaymentLinkRecovery(BaseModel):
+    """
+    Cart recovery (preview cart_recovery; docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    coupon_id: Optional[str] = Field(
+        None, alias="couponId", description="The coupon the second reminder offers."
+    )
+    enabled: bool
+
+
+class PaymentLinkUsageTier(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    flat_amount: Optional[str] = Field(
+        None,
+        alias="flatAmount",
+        description="A fee charged once when usage reaches this band.",
+    )
+    unit_amount: str = Field(
+        ..., alias="unitAmount", description="Price per unit in this band."
+    )
+    up_to: Optional[str] = Field(
+        None,
+        alias="upTo",
+        description="The band's last unit. Absent on the last, unbounded band.",
     )
 
 
@@ -2495,13 +2928,27 @@ class PayoutDestination(BaseModel):
     )
     holder_name: str = Field(..., alias="holderName")
     kind: Literal["bank", "wallet"]
-    network: Literal["tron", "base"]
+    network: Literal["tron", "base", "solana", "ethereum", "polygon", "arbitrum"]
     reason: str = Field(..., description="Staff's reason when refused.")
     receives: list[Literal["BRL", "USD", "EUR", "GBP"]] = Field(
         ..., description="Balance currencies it can be the default of once verified."
     )
     revision: int
     status: Literal["pending_review", "verified", "rejected"]
+
+
+class PersonalLinkView(BaseModel):
+    """
+    An imported subscriber's personal link (backend ADR 0079): the one e-mail that may use it, the day of the first charge (nothing is charged before) and whether it can still be used.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    email: str
+    first_charge_at: datetime = Field(..., alias="firstChargeAt")
+    status: Literal["open", "used", "subscribed", "expired"]
 
 
 class PlanIdentity(BaseModel):
@@ -2534,18 +2981,6 @@ class PlatformFeatureInput(BaseModel):
     meter_id: Optional[str] = Field(None, alias="meterId")
     scale: Any
     type: Literal["boolean", "limit"]
-
-
-class PlatformRisk(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    alert: bool
-    disputes: int
-    rate: float = Field(..., examples=[0.0123])
-    sales: int
-    threshold: float = Field(..., examples=[0.0065])
-    window_days: int = Field(..., alias="windowDays", examples=[30])
 
 
 class PortalBalance(BaseModel):
@@ -2811,19 +3246,6 @@ class PresignTenantLogoResponse(BaseModel):
     )
 
 
-class Price(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    currency: str
-    id: str
-    meter_id: Optional[str] = Field(None, alias="meterId")
-    model: Literal["flat", "per_unit", "tiered", "volume", "package"]
-    product_version_id: str = Field(..., alias="productVersionId")
-    tiers: list[dict[str, Any]]
-    unit_amount: Optional[str] = Field(None, alias="unitAmount")
-
-
 class PriceTier(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2965,73 +3387,6 @@ class ProductOfferValues(BaseModel):
     usage: Optional[ProductOfferUsage] = None
 
 
-class ProductReviewDecision(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    at: datetime
-    decided_by: str = Field(..., alias="decidedBy")
-    decision: Literal["approved", "rejected", "changes_requested"]
-    product_id: str = Field(..., alias="productId")
-    reason: Optional[str]
-
-
-class ProductReviewDecisionInput(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    decision: Literal["approved", "rejected", "changes_requested"]
-    digest: str
-    reason: Optional[str] = None
-
-
-class ProductReviewQueueItemHistory(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    approved_products: int = Field(..., alias="approvedProducts")
-    disputes: int
-    refunds: int
-    rejections: int
-    sales: int
-
-
-class ProductReviewQueueItem1(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    at: datetime
-    category: str
-    decision: Literal["approved", "rejected", "changes_requested"]
-    description: str
-    name: str
-    reason: Optional[str]
-
-
-class ProductReviewQueueItem(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    admission_status: str = Field(..., alias="admissionStatus")
-    category: str = Field(
-        ..., description="Tax category in force; empty when none was set."
-    )
-    currency: str
-    description: str
-    digest: str
-    history: ProductReviewQueueItemHistory
-    name: str
-    page_url: str = Field(..., alias="pageUrl")
-    previous: Optional[ProductReviewQueueItem1]
-    price: Optional[str]
-    product_id: str = Field(..., alias="productId")
-    tenant_id: str = Field(..., alias="tenantId")
-    tenant_name: str = Field(..., alias="tenantName")
-    tenant_slug: str = Field(..., alias="tenantSlug")
-    under_trust: bool = Field(..., alias="underTrust")
-    updated_at: datetime = Field(..., alias="updatedAt")
-
-
 class ProductsCreateDeliverableUploadPath(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -3112,6 +3467,36 @@ class ProductsSetDeliverablePath(BaseModel):
         examples=["prod_1d4YogBuw00jAySh5mbUpk"],
         pattern="^prod_[0-9A-Za-z]{22}$",
     )
+
+
+class PublicBankTransferPaymentOption(BaseModel):
+    """
+    A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), behind the `cycle` preview, on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    flow: Literal["bank_transfer"]
+    method: Literal["bank_transfer"]
+    provider: Literal["infi_wise_uk"]
+
+
+class PublicCryptoPaymentOption(BaseModel):
+    """
+    USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), behind the `crypto_payments` preview, on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    flow: Literal["crypto_transfer"]
+    method: Literal["crypto"]
+    provider: Literal["infi_crypto"]
 
 
 class PublicPaymentStatus(BaseModel):
@@ -3243,6 +3628,73 @@ class PublicStripeElementsPaymentOption(BaseModel):
     provider: Literal["infi_stripe_uk"]
 
 
+class PublicSubscriptionCancelReason(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    code: Optional[str] = None
+    note: Optional[str] = None
+    source: Optional[str] = None
+
+
+class PublicSubscriptionScheduledChange(BaseModel):
+    """
+    A move to another price option waiting for the billing boundary.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    effective_at: Optional[datetime] = Field(None, alias="effectiveAt")
+    option_id: Optional[str] = Field(None, alias="optionId")
+
+
+class PublicSubscription(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: Optional[str] = Field(None, description="The option's recurring price")
+    billing_cycle: Literal["weekly", "monthly", "annual"] = Field(
+        ..., alias="billingCycle"
+    )
+    cancel_at_period_end: bool = Field(..., alias="cancelAtPeriodEnd")
+    cancel_reason: Optional[PublicSubscriptionCancelReason] = Field(
+        None, alias="cancelReason"
+    )
+    cancel_requested_by: Optional[Literal["buyer", "merchant"]] = Field(
+        None,
+        alias="cancelRequestedBy",
+        description="Whose cancellation at the period end this is; present while cancelAtPeriodEnd. Only the merchant's can be withdrawn.",
+    )
+    canceled_at: Optional[datetime] = Field(None, alias="canceledAt")
+    currency: str
+    current_period_end: Optional[datetime] = Field(None, alias="currentPeriodEnd")
+    current_period_start: Optional[datetime] = Field(None, alias="currentPeriodStart")
+    customer_id: str = Field(
+        ..., alias="customerId", description="`cus_` id of the payer."
+    )
+    email: Optional[str] = None
+    external_id: str = Field(
+        ..., alias="externalId", description="Your own id for the payer."
+    )
+    id: str = Field(..., description="`sub_` id.")
+    next_billing_date: Optional[datetime] = Field(None, alias="nextBillingDate")
+    option_id: Optional[str] = Field(
+        None, alias="optionId", description="The price option billed."
+    )
+    product_id: str = Field(..., alias="productId", description="`prod_` id.")
+    scheduled_change: Optional[PublicSubscriptionScheduledChange] = Field(
+        None,
+        alias="scheduledChange",
+        description="A move to another price option waiting for the billing boundary.",
+    )
+    started_at: datetime = Field(..., alias="startedAt")
+    status: Literal[
+        "incomplete", "trialing", "active", "past_due", "paused", "canceled"
+    ]
+    trial_ends_at: Optional[datetime] = Field(None, alias="trialEndsAt")
+
+
 class PublishProductOfferRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -3352,8 +3804,27 @@ class ReceivingCurrencyBalance(BaseModel):
         ...,
         description="Positive debt, negative credit. Kept separate from a future cash forecast.",
     )
+    releasable: Optional[str] = Field(
+        None,
+        description="Only while requestPayouts: what a request would pay now, before the debt (14 days and the guarantee past, funds available, no refund or dispute open).",
+    )
     reserve: str
     review: str
+
+
+class RequestedPayout(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str = Field(
+        ...,
+        description="What the payout pays: what was releasable less the debt it took.",
+        examples=["9.10"],
+    )
+    currency: str = Field(..., examples=["EUR"])
+    hold_reason: Optional[str] = Field(None, alias="holdReason")
+    id: str
+    status: Literal["pending_approval", "held", "offset"]
 
 
 class SaveLinkDraftRequestProduct(BaseModel):
@@ -3546,6 +4017,20 @@ class SessionBootstrapRequest(BaseModel):
         None,
         description="The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
     )
+    heard_from: Optional[str] = Field(
+        None,
+        alias="heardFrom",
+        description="How the person heard of Infi. Optional; cut to 60 characters.",
+    )
+    sells: Optional[list[str]] = Field(
+        None,
+        description="What the business sells (the registration's kinds, e.g. `courses_training`), kept on the admission so the registration starts with it. Unknown kinds are dropped; never refuses the signup.\n",
+    )
+    signup_note: Optional[str] = Field(
+        None,
+        alias="signupNote",
+        description="What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.",
+    )
     signup_source: Optional[str] = Field(
         None,
         alias="signupSource",
@@ -3553,6 +4038,10 @@ class SessionBootstrapRequest(BaseModel):
     )
     slug: Optional[str] = Field(
         None, description="URL-safe tenant slug; derived from accountName when omitted"
+    )
+    website: Optional[str] = Field(
+        None,
+        description="The business's site or profile. Optional; cut to 300 characters.",
     )
 
 
@@ -3719,7 +4208,22 @@ class SiteField(BaseModel):
     options: Optional[list[str]] = Field(
         None, description="A choice's values; the first is its default."
     )
-    type: Literal["text", "textarea", "url", "color", "toggle", "choice", "list"]
+    type: Literal[
+        "text",
+        "textarea",
+        "url",
+        "color",
+        "toggle",
+        "choice",
+        "list",
+        "image",
+        "video",
+        "datetime",
+        "embed",
+    ] = Field(
+        ...,
+        description="image holds a key from POST /catalog/images/presign; video a YouTube or Vimeo link; datetime an RFC 3339 instant; embed a Calendly, Cal.com, Tally or Typeform link.",
+    )
 
 
 class SitePageSection(BaseModel):
@@ -3770,6 +4274,98 @@ class SiteSettings(BaseModel):
     template: Optional[str]
 
 
+class StoreAffiliate(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    applied_at: datetime = Field(..., alias="appliedAt")
+    clicks: int
+    code: str = Field(..., description="The ?aff= value")
+    commission: AffiliateCommission = Field(
+        ..., description="The affiliate's own rate; null follows the program's"
+    )
+    decided_at: Optional[datetime] = Field(None, alias="decidedAt")
+    effective_commission: AffiliateCommission = Field(..., alias="effectiveCommission")
+    email: Optional[str] = None
+    id: str
+    name: str
+    referrals: int
+    slug: str
+    status: Literal["pending", "active", "disabled", "rejected"]
+
+
+class SubscriberImportCommitMapping(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    option_id: Optional[str] = Field(None, alias="optionId")
+    plan_key: str = Field(..., alias="planKey")
+
+
+class SubscriberImportFile(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    csv: str = Field(..., description="The Lemon Squeezy subscriptions export")
+    filename: Optional[str] = None
+
+
+class SubscriberImportOption(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    billing_cycle: str = Field(..., alias="billingCycle")
+    currency: str
+    option_id: str = Field(..., alias="optionId")
+    option_name: str = Field(..., alias="optionName")
+    price: Optional[str] = None
+    product_id: str = Field(..., alias="productId")
+    product_name: str = Field(..., alias="productName")
+
+
+class SubscriberImportPlan(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    key: str
+    label: str
+    subscribers: int
+
+
+class SubscriberImportRow(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    email: str
+    external_id: str = Field(..., alias="externalId")
+    line: int
+    name: Optional[str] = None
+    outcome: Literal["import", "skip", "invalid"]
+    plan: str
+    plan_key: str = Field(..., alias="planKey")
+    reason: Optional[str] = None
+    renews_at: Optional[datetime] = Field(None, alias="renewsAt")
+    status: str
+
+
+class SubscriberInviteResultSkippedItem(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: str
+    reason: Literal[
+        "subscribed", "link_used", "expired", "recently_invited", "invitation_limit"
+    ]
+
+
+class SubscriberInviteResult(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    invited: int
+    skipped: list[SubscriberInviteResultSkippedItem]
+
+
 class SubscriptionCancelReason(BaseModel):
     """
     Why it was, or will be, canceled. Absent when nobody said.
@@ -3781,6 +4377,37 @@ class SubscriptionCancelReason(BaseModel):
     code: str
     note: Optional[str] = None
     source: Optional[Literal["buyer", "merchant"]] = None
+
+
+class SubscriptionAmendmentScheduled(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    effective_at: datetime = Field(..., alias="effectiveAt")
+    price_increase: bool = Field(
+        ...,
+        alias="priceIncrease",
+        description="The buyer was e-mailed and the change waits at least 14 days.",
+    )
+    to: AmendmentTerms
+
+
+class SubscriptionCancelRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    reason: Optional[str] = Field(None, description="The merchant's note.")
+    reason_code: Optional[
+        Literal["requested_by_customer", "nonpayment", "fraudulent", "other"]
+    ] = Field(None, alias="reasonCode")
+    when: Optional[Literal["period_end", "now"]] = "period_end"
+
+
+class SubscriptionChangeOptionRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    option_id: str = Field(..., alias="optionId")
 
 
 class SubscriptionId(RootModel[str]):
@@ -3845,6 +4472,136 @@ class SubscriptionPeriod(BaseModel):
         examples=["sub_2Kp7rWqT0aLm4XcVb8NzJe"],
         pattern="^sub_[0-9A-Za-z]{22}$",
     )
+
+
+class SubscriptionPriceChangeCanceledData(BaseModel):
+    """
+    Body of subscription.price_change_canceled. A price increase the buyer was notified of was canceled, or replaced by a change that raises nothing; the buyer's notice that it is off was durably requested in the same transaction. Carries the withdrawn version and date.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    effective_at: datetime = Field(..., alias="effectiveAt")
+    product_version_id: str = Field(..., alias="productVersionId")
+    subscription_id: str = Field(
+        ...,
+        alias="subscriptionId",
+        description="A subscription's id. Starts with `sub_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["sub_2Kp7rWqT0aLm4XcVb8NzJe"],
+        pattern="^sub_[0-9A-Za-z]{22}$",
+    )
+
+
+class SubscriptionPriceChangeScheduledData(BaseModel):
+    """
+    Body of subscription.price_change_scheduled. A price increase was scheduled on the subscription and the buyer's notice was durably requested in the same transaction.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    effective_at: datetime = Field(..., alias="effectiveAt")
+    product_version_id: str = Field(..., alias="productVersionId")
+    subscription_id: str = Field(
+        ...,
+        alias="subscriptionId",
+        description="A subscription's id. Starts with `sub_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["sub_2Kp7rWqT0aLm4XcVb8NzJe"],
+        pattern="^sub_[0-9A-Za-z]{22}$",
+    )
+
+
+class SubscriptionsCancelPath(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    subscription_id: str = Field(..., alias="subscriptionId", pattern="^sub_")
+
+
+class SubscriptionsChangeOptionPath(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    subscription_id: str = Field(..., alias="subscriptionId", pattern="^sub_")
+
+
+class SubscriptionsGetPath(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    subscription_id: str = Field(..., alias="subscriptionId", pattern="^sub_")
+
+
+class SubscriptionsListQuery(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    cursor: Optional[str] = Field(
+        None, description="Opaque cursor from the previous page's `nextCursor`."
+    )
+    customer_id: Optional[str] = Field(
+        None, alias="customerId", description="Only this customer's (`cus_` id)."
+    )
+    limit: Optional[int] = Field(20, description="Page size, 1-100.", ge=1, le=100)
+    status: Optional[
+        Literal["incomplete", "trialing", "active", "past_due", "paused", "canceled"]
+    ] = None
+
+
+class SubscriptionsListResponse(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    data: list[PublicSubscription]
+    next_cursor: Optional[str] = Field(None, alias="nextCursor")
+
+
+class SubscriptionsUncancelPath(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    subscription_id: str = Field(..., alias="subscriptionId", pattern="^sub_")
+
+
+class SupportMessage(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    author: Literal["customer", "team"]
+    body: str
+    created_at: datetime = Field(..., alias="createdAt")
+    id: str
+    staff_id: Optional[str] = Field(
+        None, alias="staffId", description="Backoffice reads only."
+    )
+    staff_name: Optional[str] = Field(
+        None, alias="staffName", description="Backoffice reads only."
+    )
+    via: str = Field(..., description="dashboard, portal, email or backoffice")
+
+
+class SupportReply(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    body: str = Field(..., max_length=5000, min_length=1)
+
+
+class SupportTicketSummary(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    channel: Literal["dashboard", "portal", "email"]
+    created_at: datetime = Field(..., alias="createdAt")
+    id: str
+    kind: Literal["bug", "question", "feedback", "billing"]
+    last_message_at: datetime = Field(..., alias="lastMessageAt")
+    replies: int
+    status: Literal["waiting_team", "waiting_customer", "resolved", "closed"]
+    subject: str
 
 
 class TeamTenant(BaseModel):
@@ -3915,6 +4672,47 @@ class TopupQuote(BaseModel):
     )
     amount: str = Field(..., description="Decimal with 2 places.")
     currency: str
+
+
+class UpcomingInvoice(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    as_of: datetime = Field(
+        ..., alias="asOf", description="Usage stored up to this instant is priced."
+    )
+    billing_mode: Literal["advance", "arrears"] = Field(
+        ...,
+        alias="billingMode",
+        description="In arrears the bill is issued at periodEnd; in advance, at periodStart.",
+    )
+    currency: str = Field(
+        ..., description="Empty when outcome is no_invoice because nothing renews."
+    )
+    ends_at_period_end: bool = Field(
+        ...,
+        alias="endsAtPeriodEnd",
+        description="The buyer canceled at the period end; nothing renews after it.",
+    )
+    line_items: list[InvoiceLineItem] = Field(
+        ...,
+        alias="lineItems",
+        description="Each line's id is the zero UUID, since the lines are never kept.",
+    )
+    outcome: Literal["charge", "below_minimum", "credit", "no_invoice"] = Field(
+        ...,
+        description="What the boundary does with the total. `charge`: issued and owed. `below_minimum`: under the minimum charge, carried to the next period. `credit`: negative, carried as credit for the next periods. `no_invoice`: nothing is issued (a plan period that billed nothing, or an advance subscription ending at this boundary).\n",
+    )
+    period_end: datetime = Field(..., alias="periodEnd")
+    period_start: datetime = Field(..., alias="periodStart")
+    subtotal: str = Field(
+        ...,
+        description="Decimal string; empty when outcome is no_invoice because nothing renews.",
+    )
+    total: str = Field(
+        ...,
+        description="Decimal string; includes what an earlier period carried. Empty when outcome is no_invoice because nothing renews.",
+    )
 
 
 class UpdateMeterRequest(BaseModel):
@@ -4001,6 +4799,25 @@ class UsageReport(BaseModel):
     to: datetime
 
 
+class UsageThreshold(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    billed_in_period: str = Field(
+        ...,
+        alias="billedInPeriod",
+        description="What partial bills charged in the open period; the period's bill deducts it.",
+    )
+    currency: str = Field(..., examples=["BRL"])
+    period_end: Optional[datetime] = Field(None, alias="periodEnd")
+    period_start: Optional[datetime] = Field(None, alias="periodStart")
+    usage_threshold: Optional[str] = Field(
+        ...,
+        alias="usageThreshold",
+        description="The threshold, or null when the subscription bills only at its boundary.",
+    )
+
+
 class ValidationErrorError(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -4085,6 +4902,11 @@ class WalletMutationRequest(BaseModel):
         populate_by_name=True,
     )
     amount: str = Field(..., description="Decimal string.")
+    expires_at: Optional[datetime] = Field(
+        None,
+        alias="expiresAt",
+        description="Credit only, behind the `expiring_credits` preview (#432; 403 `expiring_credits_unavailable` without it). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.\n",
+    )
     idempotency_key: Optional[str] = Field(
         None,
         alias="idempotencyKey",
@@ -4144,6 +4966,7 @@ class WebhookEventType(
             "checkout.session.created",
             "checkout.session.completed",
             "checkout.session.expired",
+            "checkout.session.abandoned",
             "customer.created",
             "customer.converted",
             "invoice.finalized",
@@ -4166,6 +4989,8 @@ class WebhookEventType(
             "subscription.cancel_unscheduled",
             "subscription.canceled",
             "subscription.past_due",
+            "subscription.price_change_scheduled",
+            "subscription.price_change_canceled",
             "refund_request.created",
             "payment.duplicate_detected",
             "payment.duplicate_refunded",
@@ -4177,6 +5002,7 @@ class WebhookEventType(
         "checkout.session.created",
         "checkout.session.completed",
         "checkout.session.expired",
+        "checkout.session.abandoned",
         "customer.created",
         "customer.converted",
         "invoice.finalized",
@@ -4199,6 +5025,8 @@ class WebhookEventType(
         "subscription.cancel_unscheduled",
         "subscription.canceled",
         "subscription.past_due",
+        "subscription.price_change_scheduled",
+        "subscription.price_change_canceled",
         "refund_request.created",
         "payment.duplicate_detected",
         "payment.duplicate_refunded",
@@ -4237,7 +5065,7 @@ class WebhookSubscription(BaseModel):
 
 class WithdrawalWaiver(BaseModel):
     """
-    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`.
+    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.
 
     """
 
@@ -4312,7 +5140,7 @@ class AccountPayoutsView(BaseModel):
     crypto_available: Optional[bool] = Field(
         None,
         alias="cryptoAvailable",
-        description="Wallet (crypto) payouts can be set up on this deployment (SpherePay on and its account active).",
+        description="Wallet (crypto) payouts can be set up on this deployment (the key that seals the address is configured).",
     )
     destinations: list[PayoutDestination] = Field(
         ...,
@@ -4328,6 +5156,93 @@ class AccountPayoutsView(BaseModel):
     payouts: list[AccountPayout]
     receivables: AccountReceivables
     reserves: Optional[AccountReserves] = None
+
+
+class AccountReferralsReferee(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    approved_at: Optional[datetime] = Field(..., alias="approvedAt")
+    earning: bool = Field(..., description="A sale paid now still earns a reward.")
+    name: str
+    offer_ends_at: Optional[datetime] = Field(..., alias="offerEndsAt")
+    referred_at: datetime = Field(..., alias="referredAt")
+    status: Literal["draft", "kyc_pending", "submitted", "approved", "rejected"]
+
+
+class AccountReferrals(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    can_refer: bool = Field(
+        ..., alias="canRefer", description="Only an approved Account's code works."
+    )
+    code: str = Field(..., examples=["ana-cursos"])
+    earning_count: int = Field(
+        ...,
+        alias="earningCount",
+        description="Referred Accounts whose sales paid now still earn a reward.",
+    )
+    months: int = Field(..., examples=[12])
+    referee_count: int = Field(
+        ...,
+        alias="refereeCount",
+        description="Every Account referred; referees lists the newest.",
+    )
+    referees: list[AccountReferralsReferee]
+    referrer_percent: str = Field(..., alias="referrerPercent", examples=["20"])
+    reward_delay_days: int = Field(..., alias="rewardDelayDays", examples=[90])
+    rewards: list[AccountReferralsReward]
+    totals: list[AccountReferralsTotal]
+
+
+class AffiliateMembership(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    applied_at: datetime = Field(..., alias="appliedAt")
+    clicks: int
+    code: str
+    commission: AffiliateCommission
+    cookie_days: int = Field(..., alias="cookieDays")
+    id: str
+    links: list[AffiliateMembershipLink] = Field(
+        ...,
+        description="Each of the store's checkouts with ?aff= on it; empty until active",
+    )
+    referrals: int
+    status: Literal["pending", "active", "disabled", "rejected"]
+    store: AffiliateMembershipStore
+
+
+class AffiliateProgramProduct(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    commission: AffiliateCommission
+    product_id: str = Field(
+        ...,
+        alias="productId",
+        description="A product's id. Starts with `prod_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["prod_1d4YogBuw00jAySh5mbUpk"],
+        pattern="^prod_[0-9A-Za-z]{22}$",
+    )
+
+
+class AffiliateProgram(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    approval: Literal["auto", "manual"]
+    commission: AffiliateCommission
+    cookie_days: int = Field(..., alias="cookieDays", ge=1, le=365)
+    enabled: bool
+    products: Optional[list[AffiliateProgramProduct]] = Field(
+        None,
+        description="Rates of their own for some products, over the program's. A sale earns the affiliate's own rate, else its product's, else the program's. Each product at most once; only this store's products.\n",
+        max_length=200,
+    )
+    renewals: Literal["first", "all"]
 
 
 class ApiKeyDetail(BaseModel):
@@ -4411,6 +5326,11 @@ class CLITokenResponse(BaseModel):
 class CheckoutCreateRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
+    )
+    affiliate_code: Optional[str] = Field(
+        None,
+        alias="affiliateCode",
+        description="Attributes the sale to an approved affiliate of your open affiliate program: the code they share as `?aff=`. A code that names none is ignored, never refused; the answer's `affiliateCode` says what was kept.",
     )
     amount: Optional[str] = Field(
         None, description="A decimal string; overrides the product's published price."
@@ -4749,6 +5669,18 @@ class CreatePaymentLinkRequest(BaseModel):
     )
     appearance: Optional[LinkAppearance] = None
     cancel_url: Optional[str] = Field(None, alias="cancelUrl", max_length=2048)
+    choice_option_ids: Optional[list[str]] = Field(
+        None,
+        alias="choiceOptionIds",
+        description="Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version. In preview (`multi_product_links`); 404 `link_choices_unavailable` otherwise.\n",
+        max_length=10,
+        min_length=2,
+    )
+    label: Optional[str] = Field(
+        None,
+        description='The merchant\'s own name for the link ("Instagram", "Lançamento"), to tell several links of one product apart. The buyer never sees it.\n',
+        max_length=80,
+    )
     product_version_id: Optional[str] = Field(
         None,
         alias="productVersionId",
@@ -4771,7 +5703,10 @@ class CreateProductRequest(BaseModel):
     billing_cycle: Optional[Literal["weekly", "monthly", "annual"]] = Field(
         None, alias="billingCycle"
     )
-    currency: Optional[str] = Field(None, examples=["BRL"])
+    currency: Optional[Literal["USD"]] = Field(
+        "USD",
+        description="Always USD (ADR 0088); another currency answers 422 price_currency_must_be_usd.",
+    )
     description: Optional[str] = None
     faq: Optional[list[ProductFAQ]] = Field(
         None,
@@ -4810,32 +5745,6 @@ class CreateProductRequest(BaseModel):
         max_length=40,
     )
     type: Optional[Literal["agent", "item"]] = None
-
-
-class CreatorHealthDetail(CreatorHealthSummary):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    admission: str
-    age_days: int = Field(..., alias="ageDays")
-    held_payout_rows: list[CreatorHealthDetailHeldPayoutRow] = Field(
-        ..., alias="heldPayoutRows"
-    )
-    identity_check: str = Field(..., alias="identityCheck")
-    pending_products: list[CreatorHealthDetailPendingProduct] = Field(
-        ..., alias="pendingProducts"
-    )
-    reserve_releases: list[CreatorHealthDetailReserveRelease] = Field(
-        ..., alias="reserveReleases"
-    )
-
-
-class CreatorHealthList(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    items: list[CreatorHealthSummary]
-    platform: PlatformRisk
 
 
 class Customer(BaseModel):
@@ -5387,6 +6296,53 @@ class KeyAccess(BaseModel):
     )
 
 
+class License(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    activation_limit: int = Field(..., alias="activationLimit")
+    activation_usage: int = Field(
+        ...,
+        alias="activationUsage",
+        description="Live instances plus the activations imported from Lemon Squeezy",
+    )
+    created_at: datetime = Field(..., alias="createdAt")
+    customer_email: Optional[str] = Field(None, alias="customerEmail")
+    customer_external_id: Optional[str] = Field(None, alias="customerExternalId")
+    customer_id: Optional[str] = Field(
+        None,
+        alias="customerId",
+        description="A customer's id. Starts with `cus_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["cus_6Tq0Y2rGJ1aQ9zXk3LmPbV"],
+        pattern="^cus_[0-9A-Za-z]{22}$",
+    )
+    customer_name: Optional[str] = Field(None, alias="customerName")
+    expires_at: Optional[datetime] = Field(None, alias="expiresAt")
+    id: str
+    imported_activations: int = Field(..., alias="importedActivations")
+    instances: list[LicenseInstance]
+    key: str = Field(
+        ...,
+        description="The license key itself; shown to its merchant and its buyer only",
+    )
+    order_id: Optional[str] = Field(None, alias="orderId", examples=["inv_…"])
+    product_id: Optional[str] = Field(
+        None,
+        alias="productId",
+        description="A product's id. Starts with `prod_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["prod_1d4YogBuw00jAySh5mbUpk"],
+        pattern="^prod_[0-9A-Za-z]{22}$",
+    )
+    product_name: str = Field(..., alias="productName")
+    revoked_at: Optional[datetime] = Field(None, alias="revokedAt")
+    revoked_reason: Optional[Literal["refunded", "charged_back", "manual"]] = Field(
+        None, alias="revokedReason"
+    )
+    source: Literal["purchase", "import"]
+    status: Literal["inactive", "active", "expired", "disabled"]
+    validity: Literal["lifetime", "days", "subscription"]
+
+
 class LinkCheckoutSessionState(BaseModel):
     """
     Session read shape — also the `checkout_session.*` webhook payload, which is why it differs from LinkCheckoutSession (`id`, not `sessionId`).
@@ -5465,8 +6421,47 @@ class MorAdmission(BaseModel):
     application: Optional[MorApplication]
     decided_at: Optional[datetime] = Field(..., alias="decidedAt")
     decision_reason: Optional[str] = Field(..., alias="decisionReason")
+    referred_at: Optional[datetime] = Field(
+        None,
+        alias="referredAt",
+        description="When the Account gave another's referral code (ADR 0083); null when none.",
+    )
     status: Literal["draft", "kyc_pending", "submitted", "approved", "rejected"]
     submitted_at: Optional[datetime] = Field(..., alias="submittedAt")
+
+
+class MorAgreement(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: str
+    margin_fixed: dict[str, str] = Field(
+        ...,
+        alias="marginFixed",
+        description='The fixed part of the margin, charged once per paid Order, keyed by ISO 4217 currency, as a decimal string (e.g. `{"USD": "0.50"}`). A currency missing here has no fixed amount decided.\n',
+    )
+    margin_percent: Optional[str] = Field(
+        ...,
+        alias="marginPercent",
+        description="Infi's margin as a percentage of the total charged, tax included (ADR 0022), a decimal string. Null until decided.",
+    )
+    method_rates: list[MorMethodRate] = Field(
+        ...,
+        alias="methodRates",
+        description="The rate per payment method (ADR 0084): a method listed pays its own percentage plus fixed amount; one not listed pays `marginPercent` plus `marginFixed`.\n",
+    )
+    processor_fee_pass_through: bool = Field(
+        ...,
+        alias="processorFeePassThrough",
+        description="Stripe's real fee on each sale is the seller's, beside Infi's margin (ADR 0087): taken off what the sale owes once Stripe reports it, as is the payout provider's sending fee.\n",
+    )
+    terms_digest: str = Field(..., alias="termsDigest")
+    terms_text: Optional[str] = Field(
+        ...,
+        alias="termsText",
+        description="The terms the digest identifies (Markdown), when the repository holds that text (2026-10-17: the rolling reserve of ADR 0027 and the dispute fee at cost of ADR 0020). Null for a revision whose text is not held.\n",
+    )
+    version: int
 
 
 class MorEligibility(BaseModel):
@@ -5481,6 +6476,14 @@ class MorEligibility(BaseModel):
         alias="sellsOptions",
         description="The kinds the question offers, allowed ones first.",
     )
+
+
+class MorFees(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    agreement: Optional[MorAgreement]
+    conditions: list[MorFeeCondition]
 
 
 class Payment(BaseModel):
@@ -5519,11 +6522,12 @@ class Payment(BaseModel):
             "provider_error",
             "provider_timeout",
             "superseded",
+            "expired",
         ]
     ] = Field(
         None,
         alias="failureCode",
-        description="Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.\n",
+        description="Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. `expired` is not a refusal either: a bank transfer nobody paid in time, or whose invoice stopped being payable. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.\n",
     )
     id: str = Field(
         ...,
@@ -5543,7 +6547,7 @@ class Payment(BaseModel):
         alias="invoiceUrl",
         description="PSP hosted payment page. Transient — present only on the create-charge response, not on later reads.\n",
     )
-    method: Literal["pix", "card"]
+    method: Literal["pix", "card", "bank_transfer", "crypto"]
     payer: Optional[PaymentPayer] = Field(
         None,
         description="Who paid, resolved through the invoice (ad-hoc invoices name a tenant customer directly, subscription invoices name a product enrollment). Present only on the tenant-facing dashboard reads — GET /billing/payments and GET /billing/payments/{paymentID}. Null when the invoice has no resolvable customer.\n",
@@ -5655,8 +6659,21 @@ class PaymentLink(BaseModel):
         alias="cancelUrl",
         description='Offered to the payer as "back to the merchant" while the checkout is open, and used by the embed as the `?status=error` destination when the charge expires.\n',
     )
+    choice_option_ids: Optional[list[str]] = Field(
+        None,
+        alias="choiceOptionIds",
+        description="The options the buyer picks from, the link's own (`optionId`) first. Absent on a link that sells one option.\n",
+    )
+    choices: Optional[list[PaymentLinkChoice]] = Field(
+        None,
+        description="Those options as the dashboard lists them, in order; an archived one is left out.\n",
+    )
     created_at: datetime = Field(..., alias="createdAt")
     id: str
+    label: Optional[str] = Field(
+        None,
+        description="The merchant's own name for the link. Internal: the buyer never sees it.\n",
+    )
     option_id: Optional[str] = Field(
         None,
         alias="optionId",
@@ -5674,6 +6691,7 @@ class PaymentLink(BaseModel):
         alias="productVersionId",
         description="The product version this link sells, fixed when the link was created. Publishing a new version never reprices a link already issued. Null on a link that follows its option (optionId) or, without one, the default version, resolved at pay time.\n",
     )
+    recovery: Optional[PaymentLinkRecovery] = None
     revoked_at: Optional[datetime] = Field(None, alias="revokedAt")
     success_url: Optional[str] = Field(
         None,
@@ -5690,38 +6708,26 @@ class PaymentLink(BaseModel):
     )
 
 
-class PaymentLinkProduct(BaseModel):
+class PaymentLinkUsagePrice(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    billing_cycle: Optional[Literal["weekly", "monthly", "annual"]] = Field(
+    model: Literal["per_unit", "package", "tiered", "volume"]
+    package_size: Optional[str] = Field(
         None,
-        alias="billingCycle",
-        description="Billing cycle of the same resolved version as price. Absent for a one-time offer.",
+        alias="packageSize",
+        description="Units in each package (`package` only); every started package is charged `unitAmount`.",
     )
-    currency: str = Field(..., examples=["BRL"])
-    description: Optional[str] = Field(
-        None, description="Current public product description, rendered as plain text."
-    )
-    faq: Optional[list[ProductFAQ]] = None
-    guarantee_days: Optional[int] = Field(None, alias="guaranteeDays")
-    included_units: Optional[list[IncludedUnit]] = Field(None, alias="includedUnits")
-    media: Optional[list[ProductMedia]] = None
-    name: str
-    price: Optional[str] = Field(
+    tiers: Optional[list[PaymentLinkUsageTier]] = Field(
         None,
-        description="Version base price as a decimal string. Absent when the version carries none (pure usage pricing).\n",
+        description="The bands of a `tiered` or `volume` price, in order. `tiered` charges each unit at the rate of the band it falls in; `volume` charges every unit at the rate of the band the period's total lands in.\n",
     )
-    pricing_model: Literal["subscription", "one_time", "usage", "prepaid"] = Field(
-        ..., alias="pricingModel"
-    )
-    purchase_button_text: Optional[str] = Field(None, alias="purchaseButtonText")
-    trial_days: Optional[int] = Field(
+    unit: str = Field(..., description="The meter's display name.")
+    unit_amount: Optional[str] = Field(
         None,
-        alias="trialDays",
-        description="A free trial of this many days (#311): the card is saved through the UK Ltd with nothing charged, and `price` is charged when the trial ends. Card only. One trial per e-mail per product (409 `trial_already_used`).\n",
+        alias="unitAmount",
+        description="Price per unit (per package for `package`). Absent for tiered and volume prices.",
     )
-    type: Literal["agent", "item"]
 
 
 class PaymentList(BaseModel):
@@ -5814,6 +6820,36 @@ class PortalSubscription(BaseModel):
     )
 
 
+class PriceDimensionsValue(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    model: Literal["per_unit", "tiered", "volume", "package"]
+    tiers: Optional[list[PriceTier]] = None
+    unit_amount: Optional[str] = Field(
+        None, alias="unitAmount", description="Decimal string; required for per_unit."
+    )
+    value: str = Field(..., examples=["gpt-4o"], min_length=1)
+
+
+class PriceDimensions(BaseModel):
+    """
+    Rates each value of one event metadata property on its own, e.g. tokens priced per AI model (preview `usage_dimensions`). Each listed value is rated alone, with its own tiers, and bills its own invoice line ("Tokens · gpt-4o"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line ("Tokens · other"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is "1", never "1.0").
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    key: str = Field(
+        ...,
+        description="The top-level `metadata` property of the usage events, e.g. `model`. Nested paths (`user.plan`) are not read, so `.` is refused.\n",
+        examples=["model"],
+        pattern="^[A-Za-z0-9_-]{1,64}$",
+    )
+    values: list[PriceDimensionsValue] = Field(..., max_length=100, min_length=1)
+
+
 class PriceInput(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -5822,6 +6858,10 @@ class PriceInput(BaseModel):
         None,
         description="Optional — defaults to the product's currency.",
         examples=["BRL"],
+    )
+    dimensions: Optional[PriceDimensions] = Field(
+        None,
+        description="Splits the price by an event property. 403 `usage_dimensions_unavailable` until the Account has the `usage_dimensions` preview; 422 on `dimensions` when the split cannot be rated.\n",
     )
     meter_id: str = Field(
         ...,
@@ -5837,43 +6877,46 @@ class PriceInput(BaseModel):
     unit_amount: Optional[str] = Field(None, alias="unitAmount")
 
 
-class PriceOptionInput(BaseModel):
-    """
-    On an edit, an absent field keeps the current term.
-    """
-
+class PriceSimulationCustomer(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    base_price: Optional[str] = Field(
-        None, alias="basePrice", description="Decimal string."
+    current: str
+    customer_id: str = Field(..., alias="customerId")
+    difference: str
+    email: Optional[str] = None
+    name: Optional[str] = None
+    periods: int
+    proposed: str
+    subscription_id: str = Field(
+        ...,
+        alias="subscriptionId",
+        description="A subscription's id. Starts with `sub_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["sub_2Kp7rWqT0aLm4XcVb8NzJe"],
+        pattern="^sub_[0-9A-Za-z]{22}$",
     )
-    billing_cycle: Optional[Literal["weekly", "monthly", "annual"]] = Field(
-        None, alias="billingCycle"
+
+
+class PriceSimulation(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
     )
-    currency: Optional[str] = Field(
-        None, description="ISO 4217 code. A physical product sells only in BRL."
+    currency: str
+    current: str = Field(
+        ...,
+        description="What the periods rate at the version each subscription is on today (not the invoiced totals).",
     )
-    grants: Optional[list[VersionGrant]] = Field(
-        None,
-        description="Units the option credits (each cycle or on payment). On an edit, absent keeps the current ones and a change publishes a new version.\n",
+    customers: list[PriceSimulationCustomer]
+    difference: str = Field(..., description="proposed − current.")
+    periods: int
+    product_version_id: str = Field(..., alias="productVersionId")
+    proposed: str = Field(
+        ..., description="What they would have rated at the proposal."
     )
-    hidden: Optional[bool] = Field(None, description="Create only.")
-    name: Optional[str] = Field(None, max_length=60)
-    pricing_model: Optional[Literal["subscription", "one_time", "usage", "prepaid"]] = (
-        Field(None, alias="pricingModel")
-    )
-    trial_days: Optional[int] = Field(
-        None,
-        alias="trialDays",
-        description="A free trial of 1 to 90 days, for a subscription option only (#311). On an edit, 0 removes it; a changed trial publishes a new version.\n",
-        ge=0,
-        le=90,
-    )
-    usage: Optional[list[OptionUsagePrice]] = Field(
-        None,
-        description="The price of each meter the option charges, for a usage or subscription option. On an edit, absent keeps the current ones and a change publishes a new version; [] charges no meter.\n",
-    )
+    since: datetime
+    skipped: int
+    truncated: bool = Field(..., description="Only the newest 2000 periods were rated.")
+    until: datetime
 
 
 class Product(BaseModel):
@@ -5983,14 +7026,6 @@ class ProductDraftContent(BaseModel):
     )
 
 
-class ProductReviewQueue(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    items: list[ProductReviewQueueItem]
-    required: bool
-
-
 class ProductReviewStandingsProduct(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -6047,19 +7082,17 @@ class ProductTaxCategory(BaseModel):
     )
 
 
-class PublicPaymentOption(RootModel[PublicStripeElementsPaymentOption]):
-    root: PublicStripeElementsPaymentOption = Field(
-        ...,
-        description="Methods offered for this purchase: the UK Ltd's Stripe Elements (ADR 0072). Empty when acceptsPayments is false. Charge creation validates again.\n",
-    )
-
-
 class ReceivingBalanceSummary(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     as_of: datetime = Field(..., alias="asOf")
     balances: list[ReceivingCurrencyBalance]
+    request_payouts: bool = Field(
+        ...,
+        alias="requestPayouts",
+        description="No Wise account is registered, so there is no fortnightly cycle and the Account asks for each payout (POST /account/payouts/request).",
+    )
 
 
 class Refund(BaseModel):
@@ -6164,6 +7197,33 @@ class SessionSyncResponse(BaseModel):
     )
 
 
+class SubscriberImportCommit(SubscriberImportFile):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    mappings: list[SubscriberImportCommitMapping]
+
+
+class SubscriberImportPreview(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    options: list[SubscriberImportOption]
+    plans: list[SubscriberImportPlan]
+    rows: list[SubscriberImportRow]
+
+
+class SubscriberImportResult(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    created: int
+    import_id: str = Field(..., alias="importId")
+    rows: list[SubscriberImportRow]
+    unchanged: int
+    updated: int
+
+
 class Subscription(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -6199,6 +7259,40 @@ class Subscription(BaseModel):
         alias="trialEndsAt",
         description="When the free trial ends and the first charge falls (#311). Absent without a trial.",
     )
+
+
+class SubscriptionAmendment(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amendable: bool = Field(
+        ...,
+        description="A new amendment would be taken: no plan, active or trialing, not ending at period end. A scheduled one can be canceled either way.\n",
+    )
+    current: AmendmentTerms
+    scheduled: Optional[SubscriptionAmendmentScheduled] = None
+    subscription_id: str = Field(
+        ...,
+        alias="subscriptionId",
+        description="A subscription's id. Starts with `sub_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["sub_2Kp7rWqT0aLm4XcVb8NzJe"],
+        pattern="^sub_[0-9A-Za-z]{22}$",
+    )
+
+
+class SupportConversation(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    channel: Literal["dashboard", "portal", "email"]
+    created_at: datetime = Field(..., alias="createdAt")
+    id: str
+    kind: Literal["bug", "question", "feedback", "billing"]
+    last_message_at: datetime = Field(..., alias="lastMessageAt")
+    messages: list[SupportMessage]
+    resolved_at: Optional[datetime] = Field(None, alias="resolvedAt")
+    status: Literal["waiting_team", "waiting_customer", "resolved", "closed"]
+    subject: str
 
 
 class TeamInvitation(BaseModel):
@@ -6428,6 +7522,11 @@ class Checkout(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    affiliate_code: Optional[str] = Field(
+        None,
+        alias="affiliateCode",
+        description="The affiliate the sale is attributed to",
+    )
     amount_due: str = Field(..., alias="amountDue")
     cancel_url: Optional[str] = Field(None, alias="cancelUrl")
     created_at: datetime = Field(..., alias="createdAt")
@@ -6486,6 +7585,10 @@ class CheckoutInteractionSnapshot(BaseModel):
         alias="consentDigest",
         description="Over what the buyer agrees to (who is paid, how much, in what currency, for what). Echo it on an action; a changed bargain is 409 `consent_changed`.\n",
         examples=["sha256:9f2c"],
+    )
+    crypto: Optional[CryptoInstructions] = Field(
+        None,
+        description="The session's open crypto payment, so a reloaded page shows where to send it again.",
     )
     human_url: str = Field(
         ..., alias="humanUrl", description="The hosted page for the same link."
@@ -6640,58 +7743,6 @@ class InvoicePurchase4(BaseModel):
     payment: Optional[Payment] = None
 
 
-class LinkCheckoutSession(BaseModel):
-    """
-    Response to creating/reusing a link checkout session (step 1).
-    """
-
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    accepts_payments: bool = Field(
-        ...,
-        alias="acceptsPayments",
-        description="False when the store cannot receive a payment yet (the UK Ltd has not admitted it): `paymentOptions` is then empty and the checkout says so instead of offering a method. Never omitted.\n",
-    )
-    auto_topup_available: Optional[bool] = Field(
-        None,
-        alias="autoTopupAvailable",
-        description='True when the offer is a credit package (a one-off sale whose product grants credits when paid) and the UK Ltd collects it: the page may offer "automatic top-up", and the charge then takes `autoTopup: true` to save the card under the mandate. Always present.\n',
-    )
-    buyer_country: Optional[str] = Field(
-        None,
-        alias="buyerCountry",
-        description="The stored country; a resumed materialized purchase preserves its original value.",
-    )
-    card_enabled: bool = Field(..., alias="cardEnabled")
-    expires_at: datetime = Field(..., alias="expiresAt")
-    legal_seller: Optional[LegalSellerView] = Field(None, alias="legalSeller")
-    payment_options: list[PublicPaymentOption] = Field(..., alias="paymentOptions")
-    product: PaymentLinkProduct
-    session_id: str = Field(..., alias="sessionId")
-    status: Literal["open", "processing", "completed", "expired"]
-    test_mode: bool = Field(..., alias="testMode")
-    totals: Optional[CheckoutTotals] = None
-    unavailable_reason: Optional[
-        Literal[
-            "product_not_available",
-            "buyer_country_required",
-            "buyer_country_sanctioned",
-            "supplier_country_required",
-            "collection_unavailable",
-            "country_mismatch",
-            "invoice_not_payable",
-        ]
-    ] = Field(
-        None,
-        alias="unavailableReason",
-        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. Every sale is the UK Ltd's (ADR 0072).\n",
-    )
-    withdrawal_waiver: Optional[WithdrawalWaiver] = Field(
-        None, alias="withdrawalWaiver"
-    )
-
-
 class MorAdmissionView(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -6703,12 +7754,81 @@ class MorAdmissionView(BaseModel):
         ...,
         description="The identity verification; status is null until the registration is submitted.",
     )
+    margin_offer: Optional[MorAdmissionView1] = Field(
+        ...,
+        alias="marginOffer",
+        description="A lower price for a while: `marginPercent` replaces the agreement's percentage on Orders frozen between `startsAt` and `endsAt`; the fixed amount stays the agreement's. A referred Account gets 6% for 12 months from its approval (`reason` referral, ADR 0083); the launch offer of ADR 0080 (`launch_2027`) is history. Null when the Account has none; `active` is false once it ended or was revoked.\n",
+    )
     policy: MorPolicy
     registration: Optional[MorRegistration] = Field(
         ...,
         description="The Account's own registration, documents included; null until it registers.",
     )
     seller: Optional[MorSeller]
+
+
+class OptionUsagePrice(BaseModel):
+    """
+    The price of one of the product's meters on an option.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    dimensions: Optional[PriceDimensions] = None
+    meter_id: str = Field(..., alias="meterId")
+    model: Literal["per_unit", "tiered", "volume", "package"]
+    tiers: Optional[list[dict[str, Any]]] = Field(
+        None,
+        description="Bands for tiered, volume and package ({upTo, unitAmount, flatAmount, size}).",
+    )
+    unit_amount: Optional[str] = Field(
+        None, alias="unitAmount", description="Decimal string, for per_unit."
+    )
+
+
+class PaymentLinkProduct(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    billing_cycle: Optional[Literal["weekly", "monthly", "annual"]] = Field(
+        None,
+        alias="billingCycle",
+        description="Billing cycle of the same resolved version as price. Absent for a one-time offer.",
+    )
+    commitment_amount: Optional[str] = Field(
+        None,
+        alias="commitmentAmount",
+        description="The least each period bills, as a decimal string (#432): usage priced below it is topped up to it on the period's invoice. Absent when the option has no minimum.\n",
+    )
+    currency: str = Field(..., examples=["BRL"])
+    description: Optional[str] = Field(
+        None, description="Current public product description, rendered as plain text."
+    )
+    faq: Optional[list[ProductFAQ]] = None
+    guarantee_days: Optional[int] = Field(None, alias="guaranteeDays")
+    included_units: Optional[list[IncludedUnit]] = Field(None, alias="includedUnits")
+    media: Optional[list[ProductMedia]] = None
+    name: str
+    price: Optional[str] = Field(
+        None,
+        description="Version base price as a decimal string. Absent when the version carries none (pure usage pricing).\n",
+    )
+    pricing_model: Literal["subscription", "one_time", "usage", "prepaid"] = Field(
+        ..., alias="pricingModel"
+    )
+    purchase_button_text: Optional[str] = Field(None, alias="purchaseButtonText")
+    trial_days: Optional[int] = Field(
+        None,
+        alias="trialDays",
+        description="A free trial of this many days (#311): the card is saved through the UK Ltd with nothing charged, and `price` is charged when the trial ends. Card only. One trial per e-mail per product (409 `trial_already_used`).\n",
+    )
+    type: Literal["agent", "item"]
+    usage_prices: Optional[list[PaymentLinkUsagePrice]] = Field(
+        None,
+        alias="usagePrices",
+        description="What each unit of usage costs. On a `usage` option nothing is charged at checkout: the card is saved through the UK Ltd and the period's usage is charged at the end of each `billingCycle`.\n",
+    )
 
 
 class PaymentLinkView(BaseModel):
@@ -6736,10 +7856,26 @@ class PaymentLinkView(BaseModel):
         description='Where "back to the merchant" goes, if set on the link.',
     )
     card_enabled: bool = Field(..., alias="cardEnabled")
+    choices: Optional[list[PaymentLinkChoice]] = Field(
+        None,
+        description="What a link with choices offers, in its order: the buyer buys one. Absent on a link that sells one option. An archived option is left out.\n",
+    )
     legal_seller: Optional[LegalSellerView] = Field(None, alias="legalSeller")
     mandate: Optional[CheckoutMandateOffer] = None
     merchant: PaymentLinkViewMerchant
-    payment_options: list[PublicPaymentOption] = Field(..., alias="paymentOptions")
+    option_id: Optional[str] = Field(
+        None,
+        alias="optionId",
+        description="On a link with choices, the option `product` and the totals are priced as; send it back as the session's `optionId`.\n",
+    )
+    payment_options: list[
+        Union[
+            PublicStripeElementsPaymentOption,
+            PublicBankTransferPaymentOption,
+            PublicCryptoPaymentOption,
+        ]
+    ] = Field(..., alias="paymentOptions")
+    personal: Optional[PersonalLinkView] = None
     product: PaymentLinkProduct
     remember: Optional[CheckoutRememberOffer] = None
     success_url: Optional[str] = Field(
@@ -6758,15 +7894,31 @@ class PaymentLinkView(BaseModel):
             "collection_unavailable",
             "country_mismatch",
             "invoice_not_payable",
+            "usage_needs_billing_cycle",
+            "usage_not_sold_by_link",
         ]
     ] = Field(
         None,
         alias="unavailableReason",
-        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. Every sale is the UK Ltd's (ADR 0072).\n",
+        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
     )
     withdrawal_waiver: Optional[WithdrawalWaiver] = Field(
         None, alias="withdrawalWaiver"
     )
+
+
+class Price(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    currency: str
+    dimensions: Optional[PriceDimensions] = None
+    id: str
+    meter_id: Optional[str] = Field(None, alias="meterId")
+    model: Literal["flat", "per_unit", "tiered", "volume", "package"]
+    product_version_id: str = Field(..., alias="productVersionId")
+    tiers: list[dict[str, Any]]
+    unit_amount: Optional[str] = Field(None, alias="unitAmount")
 
 
 class PriceOption(BaseModel):
@@ -6796,6 +7948,50 @@ class PriceOption(BaseModel):
         description="What the current version charges per meter (its meter prices).",
     )
     version: Optional[Version] = None
+
+
+class PriceOptionInput(BaseModel):
+    """
+    On an edit, an absent field keeps the current term.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    base_price: Optional[str] = Field(
+        None, alias="basePrice", description="Decimal string."
+    )
+    billing_cycle: Optional[Literal["weekly", "monthly", "annual"]] = Field(
+        None, alias="billingCycle"
+    )
+    commitment_amount: Optional[str] = Field(
+        None,
+        alias="commitmentAmount",
+        description='The least a usage or subscription option bills per period (#432), behind the `minimum_commitment` preview (403 `minimum_commitment_unavailable` without it). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and "" or "0" removes it.\n',
+    )
+    currency: Optional[str] = Field(
+        None, description="ISO 4217 code. A physical product sells only in BRL."
+    )
+    grants: Optional[list[VersionGrant]] = Field(
+        None,
+        description="Units the option credits (each cycle or on payment). On an edit, absent keeps the current ones and a change publishes a new version.\n",
+    )
+    hidden: Optional[bool] = Field(None, description="Create only.")
+    name: Optional[str] = Field(None, max_length=60)
+    pricing_model: Optional[Literal["subscription", "one_time", "usage", "prepaid"]] = (
+        Field(None, alias="pricingModel")
+    )
+    trial_days: Optional[int] = Field(
+        None,
+        alias="trialDays",
+        description="A free trial of 1 to 90 days, for a subscription option only (#311). On an edit, 0 removes it; a changed trial publishes a new version.\n",
+        ge=0,
+        le=90,
+    )
+    usage: Optional[list[OptionUsagePrice]] = Field(
+        None,
+        description="The price of each meter the option charges, for a usage or subscription option. On an edit, absent keeps the current ones and a change publishes a new version; [] charges no meter.\n",
+    )
 
 
 class PriceOptionList(BaseModel):
@@ -6871,10 +8067,19 @@ class CheckoutSession(BaseModel):
         alias="autoTopupAvailable",
         description='True when the offer is a credit package (a one-off sale whose product grants credits when paid) and the UK Ltd collects it: the page may offer "automatic top-up", and the charge then takes `autoTopup: true` to save the card under the mandate. Always present.\n',
     )
+    bank_transfer: Optional[BankTransferInstructions] = Field(
+        None,
+        alias="bankTransfer",
+        description="The invoice's open bank transfer, so a reloaded page shows where to send the money again. Absent when there is none.\n",
+    )
     card_enabled: bool = Field(
         ...,
         alias="cardEnabled",
         description="Compatibility projection derived from paymentOptions. Always present.",
+    )
+    crypto: Optional[CryptoInstructions] = Field(
+        None,
+        description="The invoice's open crypto payment, so a reloaded page shows where to send it again. Absent when there is none.\n",
     )
     invoice: Invoice
     legal_seller: Optional[LegalSellerView] = Field(None, alias="legalSeller")
@@ -6888,7 +8093,13 @@ class CheckoutSession(BaseModel):
         alias="paymentMethod",
         description="Method of the confirmed payment. Present only once the invoice is paid (it drives the shared receipt); absent otherwise.\n",
     )
-    payment_options: list[PublicPaymentOption] = Field(..., alias="paymentOptions")
+    payment_options: list[
+        Union[
+            PublicStripeElementsPaymentOption,
+            PublicBankTransferPaymentOption,
+            PublicCryptoPaymentOption,
+        ]
+    ] = Field(..., alias="paymentOptions")
     purchase: Optional[
         Union[InvoicePurchase1, InvoicePurchase2, InvoicePurchase3, InvoicePurchase4]
     ] = Field(
@@ -6907,11 +8118,78 @@ class CheckoutSession(BaseModel):
             "collection_unavailable",
             "country_mismatch",
             "invoice_not_payable",
+            "usage_needs_billing_cycle",
+            "usage_not_sold_by_link",
         ]
     ] = Field(
         None,
         alias="unavailableReason",
-        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. Every sale is the UK Ltd's (ADR 0072).\n",
+        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
+    )
+    withdrawal_waiver: Optional[WithdrawalWaiver] = Field(
+        None, alias="withdrawalWaiver"
+    )
+
+
+class LinkCheckoutSession(BaseModel):
+    """
+    Response to creating/reusing a link checkout session (step 1).
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    accepts_payments: bool = Field(
+        ...,
+        alias="acceptsPayments",
+        description="False when the store cannot receive a payment yet (the UK Ltd has not admitted it): `paymentOptions` is then empty and the checkout says so instead of offering a method. Never omitted.\n",
+    )
+    auto_topup_available: Optional[bool] = Field(
+        None,
+        alias="autoTopupAvailable",
+        description='True when the offer is a credit package (a one-off sale whose product grants credits when paid) and the UK Ltd collects it: the page may offer "automatic top-up", and the charge then takes `autoTopup: true` to save the card under the mandate. Always present.\n',
+    )
+    buyer_country: Optional[str] = Field(
+        None,
+        alias="buyerCountry",
+        description="The stored country; a resumed materialized purchase preserves its original value.",
+    )
+    card_enabled: bool = Field(..., alias="cardEnabled")
+    crypto: Optional[CryptoInstructions] = Field(
+        None,
+        description="The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount.",
+    )
+    expires_at: datetime = Field(..., alias="expiresAt")
+    legal_seller: Optional[LegalSellerView] = Field(None, alias="legalSeller")
+    payment_options: list[
+        Union[
+            PublicStripeElementsPaymentOption,
+            PublicBankTransferPaymentOption,
+            PublicCryptoPaymentOption,
+        ]
+    ] = Field(..., alias="paymentOptions")
+    personal: Optional[PersonalLinkView] = None
+    product: PaymentLinkProduct
+    session_id: str = Field(..., alias="sessionId")
+    status: Literal["open", "processing", "completed", "expired"]
+    test_mode: bool = Field(..., alias="testMode")
+    totals: Optional[CheckoutTotals] = None
+    unavailable_reason: Optional[
+        Literal[
+            "product_not_available",
+            "buyer_country_required",
+            "buyer_country_sanctioned",
+            "supplier_country_required",
+            "collection_unavailable",
+            "country_mismatch",
+            "invoice_not_payable",
+            "usage_needs_billing_cycle",
+            "usage_not_sold_by_link",
+        ]
+    ] = Field(
+        None,
+        alias="unavailableReason",
+        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
     )
     withdrawal_waiver: Optional[WithdrawalWaiver] = Field(
         None, alias="withdrawalWaiver"
