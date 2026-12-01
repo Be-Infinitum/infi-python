@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from beinfi import Infi
@@ -5,9 +8,16 @@ from beinfi._generated.resources import OPERATIONS
 
 infi = Infi("sk_test_x")
 
+METHODS = {"get", "put", "post", "delete", "patch"}
+
+
+def contract_operations():
+    contract = json.loads((Path(__file__).resolve().parent.parent / "api" / "openapi.sdk.json").read_text(encoding="utf-8"))
+    return sum(1 for item in contract["paths"].values() for k in item if k in METHODS)
+
 
 def test_every_contract_operation_has_a_method_on_infi_tag_action():
-    assert len(OPERATIONS) == 28
+    assert len(OPERATIONS) == contract_operations()
     for o in OPERATIONS:
         res = getattr(infi, o["property"], None)
         assert res is not None, o["operation_id"]

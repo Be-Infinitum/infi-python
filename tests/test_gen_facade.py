@@ -98,10 +98,12 @@ def test_signatures_param_body_and_response():
     assert "path: Union[m.ThingsSavePath, Mapping[str, Any]]," in code
 
 
-def test_real_contract_has_28_operations_and_generates_valid_code():
+def test_real_contract_generates_one_method_per_operation():
     root = Path(__file__).resolve().parent.parent
     contract = json.loads((root / "api" / "openapi.sdk.json").read_text(encoding="utf-8"))
     ops = collect_ops(contract)
-    assert len(ops) == 28
+    assert len(ops) == sum(
+        1 for item in contract["paths"].values() for k in item if k in {"get", "put", "post", "delete", "patch"}
+    )
     sigs, _ = plan_signatures(contract, ops)
     compile(generate(ops, sigs), "resources.py", "exec")
