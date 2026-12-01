@@ -18,7 +18,7 @@ saved = infi.products.save_draft(
         name="1-hour mentoring",
         description="One individual session",
         pricing_model="one_time",
-        currency="BRL",
+        currency="USD",
         base_price="150.00",
     ),
 )

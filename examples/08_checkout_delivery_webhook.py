@@ -21,7 +21,7 @@ step("Publish a one-time product")
 draft_key = str(uuid.uuid4())
 saved = infi.products.save_draft(
     path={"draftKey": draft_key},
-    body=ProductOfferValues(name="PDF guide", pricing_model="one_time", currency="BRL", base_price="19.00"),
+    body=ProductOfferValues(name="PDF guide", pricing_model="one_time", currency="USD", base_price="19.00"),
 )
 published = infi.products.publish_draft(path={"draftKey": draft_key}, if_match=saved.draft_hash)
 product_id = published.product.id

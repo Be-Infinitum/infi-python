@@ -22,7 +22,7 @@ draft = infi.products.save_draft(
     body=ProductOfferValues(
         name="Summaries API",
         pricing_model="usage",
-        currency="BRL",
+        currency="USD",
         usage=ProductOfferUsage(unit="request", unit_amount="0.05", aggregation="count"),
     ),
 )

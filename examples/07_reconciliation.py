@@ -17,7 +17,7 @@ draft_key = str(uuid.uuid4())
 draft = infi.products.save_draft(
     path={"draftKey": draft_key},
     body=ProductOfferValues(
-        name="Reconciliation product", pricing_model="subscription", currency="BRL", base_price="10.00", billing_cycle="monthly"
+        name="Reconciliation product", pricing_model="subscription", currency="USD", base_price="10.00", billing_cycle="monthly"
     ),
 )
 product = infi.products.publish_draft(path={"draftKey": draft_key}, if_match=draft.draft_hash)

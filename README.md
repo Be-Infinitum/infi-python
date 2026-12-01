@@ -37,7 +37,7 @@ from beinfi.models import ProductOfferValues
 
 infi.products.save_draft(
     path={"draftKey": draft_key},
-    body=ProductOfferValues(name="Mentoring", pricing_model="one_time", currency="BRL", base_price="150.00"),
+    body=ProductOfferValues(name="Mentoring", pricing_model="one_time", currency="USD", base_price="150.00"),
 )
 ```
 

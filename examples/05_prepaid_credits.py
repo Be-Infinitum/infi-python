@@ -32,7 +32,7 @@ document = CompanyDocument(
             name="AI credits",
             type="agent",
             pricing_model="prepaid",
-            currency="BRL",
+            currency="USD",
             base_price="0",
             billing_cycle="monthly",
             meters=[CompanyMeter(key="tokens", unit="token", aggregation="sum")],

@@ -382,6 +382,92 @@ class CustomersResource:
         ))
 
 
+class LicensesResource:
+    def __init__(self, t: Transport) -> None:
+        self._t = t
+
+    def activate(
+        self,
+        *,
+        body: Union[m.LicenseActivateRequest, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.LicensesActivateResponse:
+        """POST /v1/licenses/activate (scope licenses:write)
+
+        Activate a license key on one instance (a machine, a site)
+        """
+        return cast("m.LicensesActivateResponse", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/licenses/activate",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.LicensesActivateResponse},
+        ))
+
+    def deactivate(
+        self,
+        *,
+        body: Union[m.LicenseDeactivateRequest, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.LicensesDeactivateResponse:
+        """POST /v1/licenses/deactivate (scope licenses:write)
+
+        Free an instance's slot
+        """
+        return cast("m.LicensesDeactivateResponse", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/licenses/deactivate",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.LicensesDeactivateResponse},
+        ))
+
+    def validate(
+        self,
+        *,
+        body: Union[m.LicenseValidateRequest, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.LicensesValidateResponse:
+        """POST /v1/licenses/validate (scope licenses:write)
+
+        Check whether a license key (and one of its instances) unlocks the app now
+        """
+        return cast("m.LicensesValidateResponse", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/licenses/validate",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.LicensesValidateResponse},
+        ))
+
+
 class LinksResource:
     def __init__(self, t: Transport) -> None:
         self._t = t
@@ -700,6 +786,148 @@ class ProductsResource:
         ))
 
 
+class SubscriptionsResource:
+    def __init__(self, t: Transport) -> None:
+        self._t = t
+
+    def list(
+        self,
+        *,
+        query: Optional[Union[m.SubscriptionsListQuery, Mapping[str, Any]]] = None,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.SubscriptionsListResponse:
+        """GET /v1/subscriptions (scope subscriptions:read)
+
+        List subscriptions
+        """
+        return cast("m.SubscriptionsListResponse", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/subscriptions",
+                path_params=None,
+                query=query,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.SubscriptionsListResponse},
+        ))
+
+    def get(
+        self,
+        *,
+        path: Union[m.SubscriptionsGetPath, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.PublicSubscription:
+        """GET /v1/subscriptions/{subscriptionId} (scope subscriptions:read)
+
+        Get a subscription
+        """
+        return cast("m.PublicSubscription", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/subscriptions/{subscriptionId}",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.PublicSubscription},
+        ))
+
+    def cancel(
+        self,
+        *,
+        path: Union[m.SubscriptionsCancelPath, Mapping[str, Any]],
+        body: Optional[Union[m.SubscriptionCancelRequest, Mapping[str, Any]]] = None,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.PublicSubscription:
+        """POST /v1/subscriptions/{subscriptionId}/cancel (scope subscriptions:write)
+
+        Cancel a subscription
+        """
+        return cast("m.PublicSubscription", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/subscriptions/{subscriptionId}/cancel",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.PublicSubscription},
+        ))
+
+    def change_option(
+        self,
+        *,
+        path: Union[m.SubscriptionsChangeOptionPath, Mapping[str, Any]],
+        body: Union[m.SubscriptionChangeOptionRequest, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.PublicSubscription:
+        """POST /v1/subscriptions/{subscriptionId}/change-option (scope subscriptions:write)
+
+        Move a subscription to another price option
+        """
+        return cast("m.PublicSubscription", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/subscriptions/{subscriptionId}/change-option",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.PublicSubscription},
+        ))
+
+    def uncancel(
+        self,
+        *,
+        path: Union[m.SubscriptionsUncancelPath, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.PublicSubscription:
+        """POST /v1/subscriptions/{subscriptionId}/uncancel (scope subscriptions:write)
+
+        Undo a cancellation at the period end
+        """
+        return cast("m.PublicSubscription", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/subscriptions/{subscriptionId}/uncancel",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.PublicSubscription},
+        ))
+
+
 class UsageResource:
     def __init__(self, t: Transport) -> None:
         self._t = t
@@ -823,9 +1051,11 @@ class Resources:
         self.config = ConfigResource(t)
         self.customer_sessions = CustomerSessionsResource(t)
         self.customers = CustomersResource(t)
+        self.licenses = LicensesResource(t)
         self.links = LinksResource(t)
         self.payments = PaymentsResource(t)
         self.products = ProductsResource(t)
+        self.subscriptions = SubscriptionsResource(t)
         self.usage = UsageResource(t)
         self.webhooks = WebhooksResource(t)
 
@@ -844,6 +1074,9 @@ OPERATIONS = [
     {'operation_id': 'customers_get', 'tag': 'customers', 'property': 'customers', 'method': 'get', 'http_method': 'GET', 'path': '/v1/customers/{customerId}', 'scope': 'customers:read'},
     {'operation_id': 'customers_get_wallet', 'tag': 'customers', 'property': 'customers', 'method': 'get_wallet', 'http_method': 'GET', 'path': '/v1/customers/{enrollmentId}/wallet', 'scope': 'customers:read'},
     {'operation_id': 'customers_credit_wallet', 'tag': 'customers', 'property': 'customers', 'method': 'credit_wallet', 'http_method': 'POST', 'path': '/v1/customers/{enrollmentId}/wallet/credit', 'scope': 'customers:write'},
+    {'operation_id': 'licenses_activate', 'tag': 'licenses', 'property': 'licenses', 'method': 'activate', 'http_method': 'POST', 'path': '/v1/licenses/activate', 'scope': 'licenses:write'},
+    {'operation_id': 'licenses_deactivate', 'tag': 'licenses', 'property': 'licenses', 'method': 'deactivate', 'http_method': 'POST', 'path': '/v1/licenses/deactivate', 'scope': 'licenses:write'},
+    {'operation_id': 'licenses_validate', 'tag': 'licenses', 'property': 'licenses', 'method': 'validate', 'http_method': 'POST', 'path': '/v1/licenses/validate', 'scope': 'licenses:write'},
     {'operation_id': 'links_get_draft', 'tag': 'links', 'property': 'links', 'method': 'get_draft', 'http_method': 'GET', 'path': '/v1/links/drafts/{draftKey}', 'scope': 'links:write'},
     {'operation_id': 'links_save_draft', 'tag': 'links', 'property': 'links', 'method': 'save_draft', 'http_method': 'PUT', 'path': '/v1/links/drafts/{draftKey}', 'scope': 'links:write'},
     {'operation_id': 'links_publish_draft', 'tag': 'links', 'property': 'links', 'method': 'publish_draft', 'http_method': 'POST', 'path': '/v1/links/drafts/{draftKey}/publish', 'scope': 'links:write'},
@@ -855,6 +1088,11 @@ OPERATIONS = [
     {'operation_id': 'products_get_deliverable', 'tag': 'products', 'property': 'products', 'method': 'get_deliverable', 'http_method': 'GET', 'path': '/v1/products/{productId}/deliverable', 'scope': 'products:write'},
     {'operation_id': 'products_set_deliverable', 'tag': 'products', 'property': 'products', 'method': 'set_deliverable', 'http_method': 'PUT', 'path': '/v1/products/{productId}/deliverable', 'scope': 'products:write'},
     {'operation_id': 'products_create_deliverable_upload', 'tag': 'products', 'property': 'products', 'method': 'create_deliverable_upload', 'http_method': 'POST', 'path': '/v1/products/{productId}/deliverable/upload', 'scope': 'products:write'},
+    {'operation_id': 'subscriptions_list', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'list', 'http_method': 'GET', 'path': '/v1/subscriptions', 'scope': 'subscriptions:read'},
+    {'operation_id': 'subscriptions_get', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'get', 'http_method': 'GET', 'path': '/v1/subscriptions/{subscriptionId}', 'scope': 'subscriptions:read'},
+    {'operation_id': 'subscriptions_cancel', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'cancel', 'http_method': 'POST', 'path': '/v1/subscriptions/{subscriptionId}/cancel', 'scope': 'subscriptions:write'},
+    {'operation_id': 'subscriptions_change_option', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'change_option', 'http_method': 'POST', 'path': '/v1/subscriptions/{subscriptionId}/change-option', 'scope': 'subscriptions:write'},
+    {'operation_id': 'subscriptions_uncancel', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'uncancel', 'http_method': 'POST', 'path': '/v1/subscriptions/{subscriptionId}/uncancel', 'scope': 'subscriptions:write'},
     {'operation_id': 'usage_get', 'tag': 'usage', 'property': 'usage', 'method': 'get', 'http_method': 'GET', 'path': '/v1/usage', 'scope': 'usage:read'},
     {'operation_id': 'usage_record', 'tag': 'usage', 'property': 'usage', 'method': 'record', 'http_method': 'POST', 'path': '/v1/usage/events', 'scope': 'usage:write'},
     {'operation_id': 'webhooks_list', 'tag': 'webhooks', 'property': 'webhooks', 'method': 'list', 'http_method': 'GET', 'path': '/v1/webhooks', 'scope': 'config:read'},
