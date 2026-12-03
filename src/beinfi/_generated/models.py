@@ -545,6 +545,21 @@ class BusinessAppearance(BaseModel):
     radius: Optional[Literal["none", "small", "medium", "large", "full", ""]] = None
 
 
+class BuyerRememberToken(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    locale: Optional[str] = Field(
+        None,
+        description="Language of a mailed code: pt-BR or en. Absent or unsupported → Accept-Language → pt-BR.\n",
+    )
+    remember_token: str = Field(
+        ...,
+        alias="rememberToken",
+        description="The device token a remembered charge returned (ADR 0091).",
+    )
+
+
 class CLIProject(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -656,6 +671,11 @@ class CheckoutChargeRequest(BaseModel):
         None,
         alias="rememberTextVersion",
         description="The wording the payer saw — echo `remember.version` from the checkout read. What the server records as the version accepted.\n",
+    )
+    remember_token: Optional[str] = Field(
+        None,
+        alias="rememberToken",
+        description="The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.\n",
     )
     surface: Optional[Literal["embed"]] = Field(
         None,
@@ -3815,6 +3835,23 @@ class ReceivingCurrencyBalance(BaseModel):
     review: str
 
 
+class RecognizedBuyer(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    country: Optional[str] = Field(
+        None, description="ISO 3166-1 alpha-2; only under text v2."
+    )
+    email: str
+    name: Optional[str] = Field(
+        None, description="Only for a purchase remembered under text v2."
+    )
+    phone: Optional[str] = None
+    tax_id: Optional[str] = Field(
+        None, alias="taxId", description="CPF/CNPJ as typed; only under text v2."
+    )
+
+
 class RequestedPayout(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -3999,55 +4036,6 @@ class ServiceUseRequest(BaseModel):
     quantity: str = Field(..., pattern="^[0-9]+(\\.[0-9]{1,8})?$")
 
 
-class SessionBootstrapRequest(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    accepted_documents: Optional[dict[str, str]] = Field(
-        None,
-        alias="acceptedDocuments",
-        description='Each `signupDocuments` kind and the version the person accepted, e.g. `{"supplier_agreement": "2026-10-17", "product_policy": "2026-10-17"}`.\n',
-    )
-    accepted_terms_version: Optional[str] = Field(
-        None,
-        alias="acceptedTermsVersion",
-        description="The Infi Terms version the operator accepted. Required on live for the first login and must equal `termsVersion` from `POST /auth/session/sync`; sending it is the acceptance. Ignored on sandbox and for a subject already attached.\n",
-    )
-    account_name: str = Field(
-        ..., alias="accountName", description="Display name for the new tenant"
-    )
-    country: Optional[str] = Field(
-        None,
-        description="The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
-    )
-    heard_from: Optional[str] = Field(
-        None,
-        alias="heardFrom",
-        description="How the person heard of Infi. Optional; cut to 60 characters.",
-    )
-    sells: Optional[list[str]] = Field(
-        None,
-        description="What the business sells (the registration's kinds, e.g. `courses_training`), kept on the admission so the registration starts with it. Unknown kinds are dropped; never refuses the signup.\n",
-    )
-    signup_note: Optional[str] = Field(
-        None,
-        alias="signupNote",
-        description="What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.",
-    )
-    signup_source: Optional[str] = Field(
-        None,
-        alias="signupSource",
-        description="Partner or channel attribution (e.g. lovable, cli, web)",
-    )
-    slug: Optional[str] = Field(
-        None, description="URL-safe tenant slug; derived from accountName when omitted"
-    )
-    website: Optional[str] = Field(
-        None,
-        description="The business's site or profile. Optional; cut to 300 characters.",
-    )
-
-
 class SessionBootstrapResponseTenant(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -4117,6 +4105,35 @@ class SessionSyncResponseMembership(BaseModel):
         examples=["acct_4Lx2cV5bN8mQ1wE4rT7yUi"],
         pattern="^acct_[0-9A-Za-z]{22}$",
     )
+
+
+class SignupAttribution(BaseModel):
+    """
+    The ad click the dashboard kept from the landing page. Optional, read on live only: the first live account is reported to the ad platforms (Meta and Google Ads) as a signup, with the request's IP and user agent. Nothing here is stored. A value over 500 characters is dropped.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    cta: Optional[str] = Field(
+        None,
+        description="The landing block the signup started from. `usd_account` (the dollar account's waitlist) is also reported as a lead.\n",
+    )
+    fbc: Optional[str] = Field(
+        None, description="Meta's click id cookie (`_fbc`), or one built from `fbclid`."
+    )
+    fbp: Optional[str] = Field(None, description="Meta's browser id cookie (`_fbp`).")
+    gbraid: Optional[str] = None
+    gclid: Optional[str] = None
+    landing_url: Optional[str] = Field(
+        None, alias="landingUrl", description="The page the visitor first landed on."
+    )
+    utm_campaign: Optional[str] = Field(None, alias="utmCampaign")
+    utm_content: Optional[str] = Field(None, alias="utmContent")
+    utm_medium: Optional[str] = Field(None, alias="utmMedium")
+    utm_source: Optional[str] = Field(None, alias="utmSource")
+    wbraid: Optional[str] = None
 
 
 class SignupDocument(BaseModel):
@@ -5068,12 +5085,15 @@ class WebhookSubscription(BaseModel):
 
 class WithdrawalWaiver(BaseModel):
     """
-    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.
+    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. On a `checkoutV2` page it is `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
 
     """
 
     model_config = ConfigDict(
         populate_by_name=True,
+    )
+    summary: Optional[str] = Field(
+        None, description="The short line beside the box (wd-v2 only)."
     )
     text: str
     version: str = Field(..., examples=["wd-v1"])
@@ -7157,6 +7177,56 @@ class ServiceUseResult(BaseModel):
     use: ServiceUse
 
 
+class SessionBootstrapRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    accepted_documents: Optional[dict[str, str]] = Field(
+        None,
+        alias="acceptedDocuments",
+        description='Each `signupDocuments` kind and the version the person accepted, e.g. `{"supplier_agreement": "2026-10-17", "product_policy": "2026-10-17"}`.\n',
+    )
+    accepted_terms_version: Optional[str] = Field(
+        None,
+        alias="acceptedTermsVersion",
+        description="The Infi Terms version the operator accepted. Required on live for the first login and must equal `termsVersion` from `POST /auth/session/sync`; sending it is the acceptance. Ignored on sandbox and for a subject already attached.\n",
+    )
+    account_name: str = Field(
+        ..., alias="accountName", description="Display name for the new tenant"
+    )
+    attribution: Optional[SignupAttribution] = None
+    country: Optional[str] = Field(
+        None,
+        description="The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
+    )
+    heard_from: Optional[str] = Field(
+        None,
+        alias="heardFrom",
+        description="How the person heard of Infi. Optional; cut to 60 characters.",
+    )
+    sells: Optional[list[str]] = Field(
+        None,
+        description="What the business sells (the registration's kinds, e.g. `courses_training`), kept on the admission so the registration starts with it. Unknown kinds are dropped; never refuses the signup.\n",
+    )
+    signup_note: Optional[str] = Field(
+        None,
+        alias="signupNote",
+        description="What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.",
+    )
+    signup_source: Optional[str] = Field(
+        None,
+        alias="signupSource",
+        description="Partner or channel attribution (e.g. lovable, cli, web)",
+    )
+    slug: Optional[str] = Field(
+        None, description="URL-safe tenant slug; derived from accountName when omitted"
+    )
+    website: Optional[str] = Field(
+        None,
+        description="The business's site or profile. Optional; cut to 300 characters.",
+    )
+
+
 class SessionSyncResponse(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -7859,6 +7929,11 @@ class PaymentLinkView(BaseModel):
         description='Where "back to the merchant" goes, if set on the link.',
     )
     card_enabled: bool = Field(..., alias="cardEnabled")
+    checkout_v2: Optional[bool] = Field(
+        None,
+        alias="checkoutV2",
+        description="The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.\n",
+    )
     choices: Optional[list[PaymentLinkChoice]] = Field(
         None,
         description="What a link with choices offers, in its order: the buyer buys one. Absent on a link that sells one option. An archived option is left out.\n",
@@ -8080,6 +8155,11 @@ class CheckoutSession(BaseModel):
         alias="cardEnabled",
         description="Compatibility projection derived from paymentOptions. Always present.",
     )
+    checkout_v2: Optional[bool] = Field(
+        None,
+        alias="checkoutV2",
+        description="The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.\n",
+    )
     crypto: Optional[CryptoInstructions] = Field(
         None,
         description="The invoice's open crypto payment, so a reloaded page shows where to send it again. Absent when there is none.\n",
@@ -8158,6 +8238,11 @@ class LinkCheckoutSession(BaseModel):
         description="The stored country; a resumed materialized purchase preserves its original value.",
     )
     card_enabled: bool = Field(..., alias="cardEnabled")
+    checkout_v2: Optional[bool] = Field(
+        None,
+        alias="checkoutV2",
+        description="The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.\n",
+    )
     crypto: Optional[CryptoInstructions] = Field(
         None,
         description="The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount.",
