@@ -4,7 +4,7 @@
 #   filename:  models.json
 
 from __future__ import annotations
-from datetime import datetime
+from datetime import date as date_aliased, datetime
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 from typing import Any, Literal, Optional, Union
 
@@ -268,6 +268,751 @@ class AccountReserves(BaseModel):
     )
     releases: list[AccountReservesRelease] = Field(
         ..., description="What is released on each day, per currency, oldest first."
+    )
+
+
+class AccountWalletAddress(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: str
+    family: Literal["evm", "solana", "tron", "bitcoin"]
+    networks: list[str]
+    origin: Literal["created", "imported"]
+    privy_wallet_id: Optional[str] = Field(
+        ...,
+        alias="privyWalletId",
+        description="The Privy wallet id of this address, which the browser needs to ask Privy to pay a send's network fee in the stablecoin. Null for a wallet linked before it was stored and not read since.\n",
+    )
+
+
+class AccountWallet(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    addresses: list[AccountWalletAddress]
+    holder: Optional[Literal["personal", "business"]] = Field(
+        ...,
+        description="Whether the Account is a person (CPF) or a business (CNPJ), read from its payout identity; null for a foreign tax id or no identity.\n",
+    )
+    linked_at: datetime = Field(..., alias="linkedAt")
+    origin: Literal["created", "imported"] = Field(
+        ..., description="The EVM wallet's origin"
+    )
+
+
+class AccountWalletBalancesEstimate(BaseModel):
+    """
+    The total in reais at the mid-market rate; null when no rate can be read.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str
+    as_of: datetime = Field(..., alias="asOf")
+    currency: str = Field(..., examples=["BRL"])
+    rate: str
+
+
+class AccountWalletBalancesPosition(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str = Field(..., description="Decimal text in units of the asset")
+    asset: str = Field(
+        ...,
+        description="A symbol of the network's assets in GET /account/wallet/networks: usdt, usdc, eurc, cbbtc...",
+    )
+    network: str = Field(
+        ..., description="base, ethereum, bsc, polygon, arbitrum, solana or tron"
+    )
+    usd: str = Field(
+        ...,
+        description="Decimal text in dollars: one each for a dollar stablecoin, the EUR→USD rate for EURC, 1Click's price for a BTC or ETH wrapper. Null when it cannot be priced now; then it is not in totalUsd.",
+    )
+
+
+class AccountWalletBalances(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    estimate: AccountWalletBalancesEstimate = Field(
+        ...,
+        description="The total in reais at the mid-market rate; null when no rate can be read.",
+    )
+    positions: list[AccountWalletBalancesPosition]
+    total_usd: str = Field(
+        ...,
+        alias="totalUsd",
+        description="Decimal text in dollars: the sum of the positions that have one",
+    )
+
+
+class AccountWalletInvestAccountOrder(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: int
+    market: str
+    price: str
+    side: Literal["buy", "sell"]
+    size: str
+
+
+class AccountWalletInvestAccountPerpPosition(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    entry_price: str = Field(..., alias="entryPrice")
+    leverage: int
+    liquidation_price: str = Field(..., alias="liquidationPrice")
+    margin_mode: Literal["cross", "isolated"] = Field(..., alias="marginMode")
+    margin_used: str = Field(..., alias="marginUsed")
+    market: str
+    position_value: str = Field(..., alias="positionValue")
+    side: Literal["long", "short"]
+    size: str
+    unrealized_pnl: str = Field(..., alias="unrealizedPnl")
+
+
+class AccountWalletInvestAccountPerp(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    account_value: str = Field(..., alias="accountValue")
+    dex: str
+    positions: list[AccountWalletInvestAccountPerpPosition]
+    withdrawable: str
+
+
+class AccountWalletInvestAccountSpotItem(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    coin: str
+    hold: str
+    total: str
+
+
+class AccountWalletInvestAccount(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: str = Field(
+        ..., description="The wallet's linked EVM address: the Hyperliquid account"
+    )
+    fee_approved: bool = Field(
+        ...,
+        alias="feeApproved",
+        description="The person approved Infi's builder fee up to the ceiling that covers both fees",
+    )
+    max_fee_rate: str = Field(..., alias="maxFeeRate", examples=["0.5%"])
+    orders: list[AccountWalletInvestAccountOrder]
+    perps: list[AccountWalletInvestAccountPerp] = Field(
+        ...,
+        description="One entry for the main dex (`dex` empty) and one for each HIP-3 dex Infi lists",
+    )
+    spot: list[AccountWalletInvestAccountSpotItem]
+
+
+class AccountWalletInvestCandlesCandle(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    c: str
+    h: str
+    l: str
+    o: str
+    t: int = Field(..., description="Open time, milliseconds since the epoch")
+    v: str = Field(..., description="Volume in the market's units")
+
+
+class AccountWalletInvestCandles(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    candles: list[AccountWalletInvestCandlesCandle]
+    interval: str = Field(
+        ...,
+        description="The interval the server picked for the range",
+        examples=["15m"],
+    )
+    market: str = Field(..., examples=["perp:BTC"])
+
+
+class AccountWalletInvestIntent(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    amount: Optional[str] = Field(
+        None, description="transfer and withdraw: USDC, at most 6 decimals"
+    )
+    cross: Optional[bool] = Field(
+        None, description="leverage: cross margin; isolated when absent"
+    )
+    from_: Optional[Literal["spot", "perp", "xyz"]] = Field(
+        None, alias="from", description="transfer"
+    )
+    kind: Literal[
+        "approve_fee", "order", "close", "cancel", "leverage", "transfer", "withdraw"
+    ]
+    leverage: Optional[int] = Field(
+        None,
+        description="leverage (required); an order may state it to be checked against the cap",
+    )
+    limit_price: Optional[str] = Field(
+        None,
+        alias="limitPrice",
+        description="a limit order: a price the market takes (5 significant figures)",
+    )
+    market: Optional[str] = Field(
+        None, description="order, close, cancel and leverage", examples=["perp:BTC"]
+    )
+    order_id: Optional[int] = Field(None, alias="orderId", description="cancel")
+    side: Optional[Literal["buy", "sell"]] = Field(None, description="order")
+    size: Optional[str] = Field(
+        None,
+        description="order: in the market's units, with at most its sizeDecimals",
+        examples=["0.001"],
+    )
+    to: Optional[Literal["spot", "perp", "xyz"]] = Field(None, description="transfer")
+    type: Optional[Literal["market", "limit"]] = Field(None, description="order")
+
+
+class AccountWalletInvestMarket(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: Optional[str] = Field(
+        None, description="A Stock Token's contract on Robinhood Chain (lower case)"
+    )
+    day_volume_usd: Optional[str] = Field(
+        None,
+        alias="dayVolumeUsd",
+        description="Volume of the last 24 hours, in dollars",
+    )
+    dex: Optional[str] = Field(None, description="Present on a HIP-3 market")
+    fee_tenths_bps: int = Field(
+        ...,
+        alias="feeTenthsBps",
+        description="Infi's builder fee on an order here, in tenths of a basis point (50 is 0.05%)",
+    )
+    funding_rate: Optional[str] = Field(
+        None,
+        alias="fundingRate",
+        description="Hourly funding rate as a fraction (0.0000125 is 0.00125% an hour). Perpetuals only",
+    )
+    id: str = Field(
+        ...,
+        description="perp:BTC (main dex), xyz:TSLA (a HIP-3 dex), spot:HYPE, or stock:<address> (a Stock Token, by its contract address)",
+        examples=["perp:BTC"],
+    )
+    isolated_only: bool = Field(..., alias="isolatedOnly")
+    kind: Literal["perp", "hip3", "spot", "stock"]
+    max_leverage: int = Field(
+        ...,
+        alias="maxLeverage",
+        description="The market's maximum under PULSE_HYPERLIQUID_MAX_LEVERAGE; 1 on spot",
+    )
+    min_order_usd: str = Field(..., alias="minOrderUsd")
+    name: Optional[str] = Field(
+        None, description="A Stock Token's company or fund", examples=["Apple"]
+    )
+    network: Literal["hyperliquid", "robinhood"] = Field(
+        ...,
+        description="Where the market trades: Hyperliquid, or Robinhood Chain for a Stock Token",
+    )
+    prev_day_price: Optional[str] = Field(
+        None,
+        alias="prevDayPrice",
+        description="Price 24 hours ago, decimal text in dollars. Absent when Hyperliquid gave none",
+    )
+    price: str = Field(
+        ...,
+        description="Mid price, decimal text in dollars. A Stock Token's is one share: LI.FI's price of the raw token divided by its ScaledUI multiplier",
+    )
+    size_decimals: int = Field(
+        ..., alias="sizeDecimals", description="Most places an order size may have"
+    )
+    symbol: str = Field(..., examples=["BTC"])
+
+
+class AccountWalletInvestPrepared(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    action: dict[str, Any] = Field(
+        ...,
+        description="Hyperliquid's action, exactly as built; send it back unchanged",
+    )
+    expires_at: datetime = Field(..., alias="expiresAt")
+    kind: str
+    nonce: int = Field(..., description="Milliseconds, strictly increasing per Account")
+    summary: dict[str, Any] = Field(
+        ...,
+        description="What the review screen shows: market, side, type, size, price, notional, leverage, amount, destination, feeTenthsBps, reduceOnly",
+    )
+    ticket: str
+    typed_data: dict[str, Any] = Field(
+        ...,
+        alias="typedData",
+        description="EIP-712 payload for eth_signTypedData_v4 (domain Exchange/1337 for an order, cancel or leverage; HyperliquidSignTransaction for the person-signed actions)",
+    )
+
+
+class AccountWalletInvestResult(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    average_price: Optional[str] = Field(None, alias="averagePrice")
+    filled_size: Optional[str] = Field(None, alias="filledSize")
+    kind: str
+    order_id: Optional[int] = Field(None, alias="orderId")
+    status: Literal["filled", "partial", "resting", "done"] = Field(
+        ...,
+        description="partial: an order filled in part and the rest was dropped; resting: a limit order on the book; done: an action with no fill",
+    )
+
+
+class AccountWalletInvestSubmit(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    action: dict[str, Any]
+    nonce: int
+    signature: str = Field(
+        ..., description="The 65-byte hex the wallet returns (0x, r, s, v)"
+    )
+    ticket: str
+
+
+class AccountWalletName(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: str = Field(..., description="As the family spells it: EVM lowercased")
+    family: Literal["evm", "solana", "tron", "bitcoin"]
+    name: str = Field(..., max_length=32, min_length=1)
+
+
+class AccountWalletNames(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    names: list[AccountWalletName]
+
+
+class AccountWalletNetworksNetworkAsset(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    contract: str = Field(
+        ...,
+        description="Contract on EVM and Tron, mint on Solana; empty for a native coin",
+    )
+    decimals: int
+    native: bool = Field(..., description="The network's own coin")
+    symbol: str = Field(
+        ...,
+        description="Lower case: usdt, usdc, eurc, pyusd, usde, dai, cbbtc, wbtc, weth; btc for Bitcoin's native coin",
+    )
+
+
+class AccountWalletNetworksNetworkExplorer(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: str = Field(..., examples=["https://basescan.org/address/{address}"])
+    tx: str = Field(..., examples=["https://basescan.org/tx/{hash}"])
+
+
+class AccountWalletNetworksNetworkNative(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    decimals: int
+    symbol: str = Field(..., examples=["ETH"])
+
+
+class AccountWalletNetworksNetworkPriceFeed(BaseModel):
+    """
+    The Chainlink native/USD feed (dollars per native coin, 8 decimals) the dashboard prices a fee with. Absent where nothing needs a price.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    contract: str
+    read_on: str = Field(
+        ...,
+        alias="readOn",
+        description="Id of the network the feed contract is read on; not always the priced network (the TRX feed is read on polygon).",
+        examples=["base"],
+    )
+
+
+class AccountWalletNetworksNetworkProviders(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    chain: str = Field(
+        ..., description="The provider's name of the network on this deployment."
+    )
+    fee_in_stable: bool = Field(
+        ...,
+        alias="feeInStable",
+        description="The provider can charge the network fee in the stablecoin sent.",
+    )
+    send: bool = Field(
+        ...,
+        description="The dashboard sends on this network through the provider; true when sendAssets is not empty.",
+    )
+    send_assets: list[str] = Field(
+        ...,
+        alias="sendAssets",
+        description="Symbols (as in assets) the dashboard sends on this network through the provider; docs/state-machines/wallet-send.md says which a real transfer has verified. Empty on a sandbox deployment for a network the provider has no test chain for.",
+    )
+    send_mode: Literal["transfer", "raw_sign"] = Field(
+        ...,
+        alias="sendMode",
+        description="How the dashboard sends through the provider. transfer: the provider builds and broadcasts the transfer. raw_sign: the dashboard builds the transaction, the provider signs its hash and the dashboard broadcasts it (Bitcoin).",
+    )
+
+
+class AccountWalletNetworksNetwork(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    assets: list[AccountWalletNetworksNetworkAsset]
+    chain_id: Optional[int] = Field(
+        None, alias="chainId", description="EVM networks only."
+    )
+    explorer: AccountWalletNetworksNetworkExplorer
+    family: Literal["evm", "solana", "tron", "bitcoin"]
+    id: str = Field(..., examples=["base"])
+    label: str = Field(..., examples=["Base"])
+    native: AccountWalletNetworksNetworkNative
+    price_feed: Optional[AccountWalletNetworksNetworkPriceFeed] = Field(
+        None,
+        alias="priceFeed",
+        description="The Chainlink native/USD feed (dollars per native coin, 8 decimals) the dashboard prices a fee with. Absent where nothing needs a price.",
+    )
+    providers: dict[str, AccountWalletNetworksNetworkProviders] = Field(
+        ...,
+        description="What each wallet provider supports on the network, by provider name.",
+    )
+    rpc_url: str = Field(
+        ...,
+        alias="rpcUrl",
+        description="The public RPC endpoint the dashboard reads the network through (balances and fee estimates). A JSON-RPC node; TronGrid for Tron.",
+        examples=["https://mainnet.base.org"],
+    )
+
+
+class AccountWalletNetworks(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    networks: list[AccountWalletNetworksNetwork]
+
+
+class AccountWalletScreening(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    status: Literal["clear", "blocked"]
+
+
+class AccountWalletStockAccountHolding(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    market: str = Field(
+        ..., examples=["stock:0xaf3d76f1834a1d425780943c99ea8a608f8a93f9"]
+    )
+    price: str = Field(..., description="Dollars per share")
+    shares: str = Field(..., description="Shares, the ScaledUI multiplier applied")
+    symbol: str = Field(..., examples=["AAPL"])
+    value_usd: str = Field(..., alias="valueUsd")
+
+
+class AccountWalletStockAccount(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: str
+    eth: str = Field(..., description="ETH on Robinhood Chain: the network fee")
+    holdings: list[AccountWalletStockAccountHolding]
+    usdg: str = Field(..., description="USDG on Robinhood Chain, in dollars")
+
+
+class AccountWalletStockIntent(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    all: Optional[bool] = Field(
+        None,
+        description="sell: the whole balance (the raw balance, so nothing is left behind)",
+    )
+    amount: Optional[str] = Field(
+        None,
+        description="buy: USDG to spend (at most 6 decimals, at least 1); sell: shares",
+    )
+    market: str = Field(
+        ..., examples=["stock:0xaf3d76f1834a1d425780943c99ea8a608f8a93f9"]
+    )
+    side: Literal["buy", "sell"]
+
+
+class AccountWalletStockQuoteTransaction(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    chain_id: int = Field(..., alias="chainId")
+    data: str
+    gas: Optional[str] = None
+    kind: Literal["approve", "swap"]
+    to: str
+    value: str
+
+
+class AccountWalletStockQuote(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    blockers: list[Literal["usdg", "gas", "shares"]]
+    fee_bps: int = Field(..., alias="feeBps", examples=[50])
+    fee_usd: str = Field(..., alias="feeUsd", description="Infi's 0.5%, in USDG")
+    market: str
+    min_shares: Optional[str] = Field(
+        None, alias="minShares", description="buy: the least shares at the 1% slippage"
+    )
+    min_usdg: Optional[str] = Field(
+        None, alias="minUsdg", description="sell: the least USDG at the 1% slippage"
+    )
+    network_fee_eth: str = Field(..., alias="networkFeeEth")
+    network_fee_usd: Optional[str] = Field(None, alias="networkFeeUsd")
+    price: str = Field(..., description="Dollars per share, every fee included")
+    receive_usdg: Optional[str] = Field(
+        None, alias="receiveUsdg", description="sell: the USDG expected, fees taken"
+    )
+    shares: str = Field(
+        ..., description="buy: the shares expected; sell: the shares given"
+    )
+    side: Literal["buy", "sell"]
+    spend_usdg: Optional[str] = Field(
+        None, alias="spendUsdg", description="buy: the USDG spent, Infi's fee included"
+    )
+    transactions: list[AccountWalletStockQuoteTransaction] = Field(
+        ...,
+        description="Empty when a blocker is present. Sign and send in order on chainId 4663.",
+    )
+    venue: str = Field(..., examples=["0x"])
+    venue_fee_usd: Optional[str] = Field(
+        None, alias="venueFeeUsd", description="0x's own fee, when it takes one"
+    )
+
+
+class AccountWalletSwapAsset(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    asset: str = Field(..., description="usdt, usdc or btc")
+    decimals: int
+    native: bool = Field(..., description="The network's own coin (Bitcoin's BTC)")
+    network: str = Field(
+        ..., description="A network id of GET /account/wallet/networks"
+    )
+
+
+class AccountWalletSwapFee(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str
+    asset: str
+
+
+class AccountWalletSwapInfiFee(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str = Field(
+        ...,
+        description="That share of the amount in, decimal text in the origin asset's units",
+    )
+    asset: str
+    bps: int = Field(
+        ..., description="What the person pays Infi, in basis points of the amount in"
+    )
+
+
+class AccountWalletSwapPairs(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    destinations: list[AccountWalletSwapAsset]
+    origins: list[AccountWalletSwapAsset]
+
+
+class AccountWalletSwapQuoteRouteFee(BaseModel):
+    """
+    The route's own fees, null where it did not say. `withdraw` is already taken out of amountOut.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    refund: AccountWalletSwapFee
+    withdraw: AccountWalletSwapFee
+
+
+class AccountWalletSwapQuote(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount_in: str = Field(
+        ..., alias="amountIn", description="Decimal text in the origin asset's units"
+    )
+    amount_out: str = Field(
+        ...,
+        alias="amountOut",
+        description="What the person receives, after every fee, in the destination asset's units",
+    )
+    expires_at: datetime = Field(
+        ...,
+        alias="expiresAt",
+        description="How long to treat this quote as fresh; a firm quote's real deadline is the swap's",
+    )
+    from_asset: str = Field(..., alias="fromAsset")
+    from_network: str = Field(..., alias="fromNetwork")
+    infi_fee: AccountWalletSwapInfiFee = Field(..., alias="infiFee")
+    min_amount_out: str = Field(
+        ...,
+        alias="minAmountOut",
+        description="The least they receive after the 1% slippage tolerance",
+    )
+    route_fee: AccountWalletSwapQuoteRouteFee = Field(
+        ...,
+        alias="routeFee",
+        description="The route's own fees, null where it did not say. `withdraw` is already taken out of amountOut.",
+    )
+    time_estimate_seconds: int = Field(
+        ...,
+        alias="timeEstimateSeconds",
+        description="Seconds after the deposit confirms",
+    )
+    to_asset: str = Field(..., alias="toAsset")
+    to_network: str = Field(..., alias="toNetwork")
+
+
+class AccountWalletSwapRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    amount: str = Field(
+        ..., description="Decimal text in units of the origin asset", examples=["50"]
+    )
+    from_asset: str = Field(..., alias="fromAsset", examples=["usdt"])
+    from_network: str = Field(..., alias="fromNetwork", examples=["ethereum"])
+    to_asset: str = Field(..., alias="toAsset", examples=["usdc"])
+    to_network: str = Field(..., alias="toNetwork", examples=["base"])
+
+
+class AccountWalletTransactionsItemCounterparty(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: str
+    name: str
+
+
+class AccountWalletTransactionsItem(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str = Field(..., description="Decimal text in units of the asset")
+    asset: str
+    counterparty: AccountWalletTransactionsItemCounterparty
+    direction: Literal["in", "out"]
+    id: str
+    kind: str = Field(
+        ...,
+        description="`deposit`, `withdrawal` or `payout`; open: onramp, yield_earned and payment_request join later.",
+    )
+    network: str
+    occurred_at: datetime = Field(..., alias="occurredAt")
+    tx_hash: str = Field(..., alias="txHash")
+
+
+class AccountWalletTransactions(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    items: list[AccountWalletTransactionsItem]
+    next_cursor: str = Field(..., alias="nextCursor")
+
+
+class AccountWalletYieldPosition(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    app_apy_bps: int = Field(
+        ...,
+        alias="appApyBps",
+        description="What the app keeps a year, in basis points; zero when none.",
+    )
+    asset: str = Field(..., description="The token, upper case (USDC, USDT).")
+    asset_contract: Optional[str] = Field(
+        None,
+        alias="assetContract",
+        description="aave: the token contract (approve target's token).",
+    )
+    chain_id: Optional[int] = Field(
+        None, alias="chainId", description="aave: the chain id (42161 for Arbitrum)."
+    )
+    earned_total: Optional[str] = Field(
+        ...,
+        alias="earnedTotal",
+        description="What the position made so far: its value minus what was put in, net of what was taken out. Never negative. Null when the venue gives no history (aave).",
+    )
+    in_vault: str = Field(
+        ...,
+        alias="inVault",
+        description="What the wallet has in the venue now, in the asset's units.",
+    )
+    network: str = Field(
+        ..., description="The network the position is on (base, arbitrum)."
+    )
+    pool: Optional[str] = Field(
+        None,
+        description="aave: the Aave v3 Pool the owner supplies to and withdraws from.",
+    )
+    provider: Literal["privy_earn", "aave"]
+    receipt_token: Optional[str] = Field(
+        None,
+        alias="receiptToken",
+        description="aave: the aToken whose balance is the position.",
+    )
+    user_apy_bps: int = Field(
+        ...,
+        alias="userApyBps",
+        description="What the owner earns a year, in basis points.",
+    )
+    vault_id: Optional[str] = Field(
+        None,
+        alias="vaultId",
+        description="privy_earn: the Privy Earn vault of this deployment.",
+    )
+    wallet_id: Optional[str] = Field(
+        None,
+        alias="walletId",
+        description="privy_earn: the Privy id of the owner's EVM wallet, the key of deposit and withdraw.",
     )
 
 
@@ -545,6 +1290,21 @@ class BusinessAppearance(BaseModel):
     radius: Optional[Literal["none", "small", "medium", "large", "full", ""]] = None
 
 
+class BuyerRememberToken(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    locale: Optional[str] = Field(
+        None,
+        description="Language of a mailed code: pt-BR or en. Absent or unsupported → Accept-Language → pt-BR.\n",
+    )
+    remember_token: str = Field(
+        ...,
+        alias="rememberToken",
+        description="The device token a remembered charge returned (ADR 0091).",
+    )
+
+
 class CLIProject(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -642,7 +1402,7 @@ class CheckoutChargeRequest(BaseModel):
         alias="autoTopup",
         description='The buyer of a credit package ticked "automatic top-up" (offered when `autoTopupAvailable`): the card is saved on the UK account under the mandate the charge returns, and the merchant\'s policy can then buy the package again with nobody present. Send it only when ticked; ignored on an offer that is not a credit package.\n',
     )
-    method: Literal["pix", "card", "bank_transfer", "crypto"]
+    method: Literal["pix", "card", "bank_transfer", "crypto", "moonpay"]
     postal_code: Optional[str] = Field(
         None,
         alias="postalCode",
@@ -656,6 +1416,11 @@ class CheckoutChargeRequest(BaseModel):
         None,
         alias="rememberTextVersion",
         description="The wording the payer saw — echo `remember.version` from the checkout read. What the server records as the version accepted.\n",
+    )
+    remember_token: Optional[str] = Field(
+        None,
+        alias="rememberToken",
+        description="The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.\n",
     )
     surface: Optional[Literal["embed"]] = Field(
         None,
@@ -2313,6 +3078,21 @@ class MoneyMetric(BaseModel):
     value: str
 
 
+class MoonPayCheckout(BaseModel):
+    """
+    A MoonPay Commerce charge for the Order's total. The page mounts MoonPay's widget on `chargeToken`; only MoonPay's webhook, read back by Infi, confirms the payment. Valid until `expiresAt`.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    charge_token: str = Field(..., alias="chargeToken")
+    expires_at: datetime = Field(..., alias="expiresAt")
+    payment_id: str = Field(..., alias="paymentId")
+
+
 class MorAdmissionViewKyc(BaseModel):
     """
     The identity verification; status is null until the registration is submitted.
@@ -2409,7 +3189,7 @@ class MorFeeCondition(BaseModel):
     )
     margin_percent: str = Field(..., alias="marginPercent", examples=["4.0000"])
     payment_method: Optional[
-        Literal["card", "bank_transfer", "crypto", "pix", "boleto"]
+        Literal["card", "bank_transfer", "crypto", "pix", "boleto", "moonpay"]
     ] = Field(..., alias="paymentMethod", description="Null covers every method.")
     reason: Literal["referral", "negotiated", "launch_2027"]
     revoked_at: Optional[datetime] = Field(..., alias="revokedAt")
@@ -2423,9 +3203,9 @@ class MorMethodRate(BaseModel):
     currency: str = Field(..., pattern="^[A-Z]{3}$")
     margin_fixed: str = Field(..., alias="marginFixed", examples=["0.00"])
     margin_percent: str = Field(..., alias="marginPercent", examples=["1.0000"])
-    payment_method: Literal["card", "bank_transfer", "crypto", "pix", "boleto"] = Field(
-        ..., alias="paymentMethod"
-    )
+    payment_method: Literal[
+        "card", "bank_transfer", "crypto", "pix", "boleto", "moonpay"
+    ] = Field(..., alias="paymentMethod")
 
 
 class MorPolicy(BaseModel):
@@ -2697,7 +3477,7 @@ class PaymentLinkChoice(BaseModel):
 
 class PaymentLinkRecovery(BaseModel):
     """
-    Cart recovery (preview cart_recovery; docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.
+    Cart recovery (docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.
 
     """
 
@@ -2781,6 +3561,78 @@ class PaymentMethodList(BaseModel):
         populate_by_name=True,
     )
     payment_methods: list[PaymentMethod] = Field(..., alias="paymentMethods")
+
+
+class PaymentRequestPayment(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    asset: Optional[str] = None
+    network: Optional[str] = None
+    rail: Literal["crypto", "outside"]
+    tx_hash: Optional[str] = Field(None, alias="txHash")
+
+
+class PaymentRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str
+    code: str
+    created_at: datetime = Field(..., alias="createdAt")
+    currency: Literal["USD"]
+    customer_email: str = Field(..., alias="customerEmail")
+    customer_name: str = Field(..., alias="customerName")
+    due_on: date_aliased = Field(..., alias="dueOn")
+    id: str
+    number: int = Field(..., description="Per Account; shown as COB-0001")
+    overdue: bool
+    paid_at: Optional[datetime] = Field(None, alias="paidAt")
+    payment: Optional[PaymentRequestPayment] = None
+    recurrence: Optional[Literal["active", "stopped"]] = None
+    repeats: bool
+    sent_at: Optional[datetime] = Field(None, alias="sentAt")
+    service: str
+    status: Literal["open", "paid", "void"]
+    total: str = Field(
+        ..., description="amount plus the cents tag: what the payer sends"
+    )
+    url: str = Field(..., description="The payer page")
+    voided_at: Optional[datetime] = Field(None, alias="voidedAt")
+
+
+class PaymentRequestInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    amount: str = Field(
+        ..., description="USD, at most 2 decimals; the final amount adds the cents tag"
+    )
+    customer_email: Optional[str] = Field(None, alias="customerEmail")
+    customer_name: Optional[str] = Field(None, alias="customerName")
+    due_on: date_aliased = Field(..., alias="dueOn")
+    repeats: Optional[bool] = Field(
+        None, description="Opens the next request a month later, on the due date"
+    )
+    service: str
+
+
+class PaymentRequestListTotals(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    overdue: str
+    received_this_month: str = Field(..., alias="receivedThisMonth")
+    to_receive: str = Field(..., alias="toReceive")
+
+
+class PaymentRequestList(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    requests: list[PaymentRequest]
+    totals: PaymentRequestListTotals
 
 
 class PaymentReversedData(BaseModel):
@@ -3474,7 +4326,7 @@ class ProductsSetDeliverablePath(BaseModel):
 
 class PublicBankTransferPaymentOption(BaseModel):
     """
-    A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), behind the `cycle` preview, on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.
+    A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.
 
     """
 
@@ -3489,7 +4341,7 @@ class PublicBankTransferPaymentOption(BaseModel):
 
 class PublicCryptoPaymentOption(BaseModel):
     """
-    USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), behind the `crypto_payments` preview, on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.
+    USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.
 
     """
 
@@ -3500,6 +4352,61 @@ class PublicCryptoPaymentOption(BaseModel):
     flow: Literal["crypto_transfer"]
     method: Literal["crypto"]
     provider: Literal["infi_crypto"]
+
+
+class PublicMoonPayPaymentOption(BaseModel):
+    """
+    A card or any token through MoonPay Commerce into BEINFI LTD's MoonPay wallet (moonpay-payment.md), behind the `moonpay_commerce` preview, on a one-off Order in USD. The charge answers with `moonpay`: the token MoonPay's checkout widget mounts on.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    flow: Literal["moonpay_checkout"]
+    method: Literal["moonpay"]
+    provider: Literal["moonpay_commerce"]
+
+
+class PublicPaymentRequestMerchant(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    name: str
+    slug: str
+
+
+class PublicPaymentRequestOptionNetwork(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    address: str
+    network: str
+
+
+class PublicPaymentRequestOption(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    asset: Literal["usdc", "usdt"]
+    networks: list[PublicPaymentRequestOptionNetwork]
+
+
+class PublicPaymentRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    currency: Literal["USD"]
+    due_on: date_aliased = Field(..., alias="dueOn")
+    id: str
+    merchant: PublicPaymentRequestMerchant
+    number: int
+    options: list[PublicPaymentRequestOption]
+    overdue: bool
+    service: str
+    status: Literal["open", "paid", "void"]
+    total: str
 
 
 class PublicPaymentStatus(BaseModel):
@@ -3815,6 +4722,23 @@ class ReceivingCurrencyBalance(BaseModel):
     review: str
 
 
+class RecognizedBuyer(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    country: Optional[str] = Field(
+        None, description="ISO 3166-1 alpha-2; only under text v2."
+    )
+    email: str
+    name: Optional[str] = Field(
+        None, description="Only for a purchase remembered under text v2."
+    )
+    phone: Optional[str] = None
+    tax_id: Optional[str] = Field(
+        None, alias="taxId", description="CPF/CNPJ as typed; only under text v2."
+    )
+
+
 class RequestedPayout(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -3999,55 +4923,6 @@ class ServiceUseRequest(BaseModel):
     quantity: str = Field(..., pattern="^[0-9]+(\\.[0-9]{1,8})?$")
 
 
-class SessionBootstrapRequest(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    accepted_documents: Optional[dict[str, str]] = Field(
-        None,
-        alias="acceptedDocuments",
-        description='Each `signupDocuments` kind and the version the person accepted, e.g. `{"supplier_agreement": "2026-10-17", "product_policy": "2026-10-17"}`.\n',
-    )
-    accepted_terms_version: Optional[str] = Field(
-        None,
-        alias="acceptedTermsVersion",
-        description="The Infi Terms version the operator accepted. Required on live for the first login and must equal `termsVersion` from `POST /auth/session/sync`; sending it is the acceptance. Ignored on sandbox and for a subject already attached.\n",
-    )
-    account_name: str = Field(
-        ..., alias="accountName", description="Display name for the new tenant"
-    )
-    country: Optional[str] = Field(
-        None,
-        description="The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
-    )
-    heard_from: Optional[str] = Field(
-        None,
-        alias="heardFrom",
-        description="How the person heard of Infi. Optional; cut to 60 characters.",
-    )
-    sells: Optional[list[str]] = Field(
-        None,
-        description="What the business sells (the registration's kinds, e.g. `courses_training`), kept on the admission so the registration starts with it. Unknown kinds are dropped; never refuses the signup.\n",
-    )
-    signup_note: Optional[str] = Field(
-        None,
-        alias="signupNote",
-        description="What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.",
-    )
-    signup_source: Optional[str] = Field(
-        None,
-        alias="signupSource",
-        description="Partner or channel attribution (e.g. lovable, cli, web)",
-    )
-    slug: Optional[str] = Field(
-        None, description="URL-safe tenant slug; derived from accountName when omitted"
-    )
-    website: Optional[str] = Field(
-        None,
-        description="The business's site or profile. Optional; cut to 300 characters.",
-    )
-
-
 class SessionBootstrapResponseTenant(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -4117,6 +4992,35 @@ class SessionSyncResponseMembership(BaseModel):
         examples=["acct_4Lx2cV5bN8mQ1wE4rT7yUi"],
         pattern="^acct_[0-9A-Za-z]{22}$",
     )
+
+
+class SignupAttribution(BaseModel):
+    """
+    The ad click the dashboard kept from the landing page. Optional, read on live only: the first live account is reported to the ad platforms (Meta and Google Ads) as a signup, with the request's IP and user agent. Nothing here is stored. A value over 500 characters is dropped.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    cta: Optional[str] = Field(
+        None,
+        description="The landing block the signup started from. `usd_account` (the dollar account's waitlist) is also reported as a lead.\n",
+    )
+    fbc: Optional[str] = Field(
+        None, description="Meta's click id cookie (`_fbc`), or one built from `fbclid`."
+    )
+    fbp: Optional[str] = Field(None, description="Meta's browser id cookie (`_fbp`).")
+    gbraid: Optional[str] = None
+    gclid: Optional[str] = None
+    landing_url: Optional[str] = Field(
+        None, alias="landingUrl", description="The page the visitor first landed on."
+    )
+    utm_campaign: Optional[str] = Field(None, alias="utmCampaign")
+    utm_content: Optional[str] = Field(None, alias="utmContent")
+    utm_medium: Optional[str] = Field(None, alias="utmMedium")
+    utm_source: Optional[str] = Field(None, alias="utmSource")
+    wbraid: Optional[str] = None
 
 
 class SignupDocument(BaseModel):
@@ -4908,7 +5812,7 @@ class WalletMutationRequest(BaseModel):
     expires_at: Optional[datetime] = Field(
         None,
         alias="expiresAt",
-        description="Credit only, behind the `expiring_credits` preview (#432; 403 `expiring_credits_unavailable` without it). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.\n",
+        description="Credit only (#432). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.\n",
     )
     idempotency_key: Optional[str] = Field(
         None,
@@ -5068,12 +5972,15 @@ class WebhookSubscription(BaseModel):
 
 class WithdrawalWaiver(BaseModel):
     """
-    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.
+    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
 
     """
 
     model_config = ConfigDict(
         populate_by_name=True,
+    )
+    summary: Optional[str] = Field(
+        None, description="The short line beside the box (wd-v2 only)."
     )
     text: str
     version: str = Field(..., examples=["wd-v1"])
@@ -5197,6 +6104,86 @@ class AccountReferrals(BaseModel):
     reward_delay_days: int = Field(..., alias="rewardDelayDays", examples=[90])
     rewards: list[AccountReferralsReward]
     totals: list[AccountReferralsTotal]
+
+
+class AccountWalletSwap(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount_in: str = Field(
+        ..., alias="amountIn", description="Decimal text in the origin asset's units"
+    )
+    amount_in_raw: str = Field(
+        ...,
+        alias="amountInRaw",
+        description="The exact smallest-unit integer the transfer to depositAddress must carry",
+    )
+    amount_out: str = Field(
+        ..., alias="amountOut", description="What the route delivered, once it did"
+    )
+    amount_out_quoted: str = Field(..., alias="amountOutQuoted")
+    created_at: datetime = Field(..., alias="createdAt")
+    deposit_address: str = Field(
+        ...,
+        alias="depositAddress",
+        description="On the origin network. The screen checks it against what the route showed before the person signs.",
+    )
+    deposit_tx_hash: str = Field(..., alias="depositTxHash")
+    destination_tx_hash: str = Field(..., alias="destinationTxHash")
+    expires_at: datetime = Field(
+        ...,
+        alias="expiresAt",
+        description="The deposit address stops being safe to use after this",
+    )
+    from_asset: str = Field(..., alias="fromAsset")
+    from_network: str = Field(..., alias="fromNetwork")
+    id: str
+    infi_fee: AccountWalletSwapInfiFee = Field(..., alias="infiFee")
+    min_amount_out: str = Field(..., alias="minAmountOut")
+    recipient: str = Field(
+        ...,
+        description="The Account's wallet address on the destination network's family",
+    )
+    refund_to: str = Field(
+        ...,
+        alias="refundTo",
+        description="The Account's wallet address on the origin network's family",
+    )
+    refunded_amount: str = Field(
+        ...,
+        alias="refundedAmount",
+        description="What the route sent back to refundTo, in the origin asset's units",
+    )
+    status: Literal[
+        "quoted",
+        "awaiting_deposit",
+        "processing",
+        "completed",
+        "refunded",
+        "failed",
+        "expired",
+    ] = Field(
+        ...,
+        description="quoted: waiting for the person's deposit. awaiting_deposit: the hash was reported, the route has not confirmed it. processing: the route has the deposit. completed and refunded are final. failed: the route reports an error, a refund is expected (not final). expired: the deadline passed with no deposit; a late deposit the route still sees moves it to processing.\n",
+    )
+    to_asset: str = Field(..., alias="toAsset")
+    to_network: str = Field(..., alias="toNetwork")
+    updated_at: datetime = Field(..., alias="updatedAt")
+
+
+class AccountWalletSwaps(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    items: list[AccountWalletSwap]
+    next_cursor: str = Field(..., alias="nextCursor")
+
+
+class AccountWalletYield(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    positions: list[AccountWalletYieldPosition]
 
 
 class AffiliateMembership(BaseModel):
@@ -5675,7 +6662,7 @@ class CreatePaymentLinkRequest(BaseModel):
     choice_option_ids: Optional[list[str]] = Field(
         None,
         alias="choiceOptionIds",
-        description="Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version. In preview (`multi_product_links`); 404 `link_choices_unavailable` otherwise.\n",
+        description="Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version.\n",
         max_length=10,
         min_length=2,
     )
@@ -6550,7 +7537,7 @@ class Payment(BaseModel):
         alias="invoiceUrl",
         description="PSP hosted payment page. Transient — present only on the create-charge response, not on later reads.\n",
     )
-    method: Literal["pix", "card", "bank_transfer", "crypto"]
+    method: Literal["pix", "card", "bank_transfer", "crypto", "moonpay"]
     payer: Optional[PaymentPayer] = Field(
         None,
         description="Who paid, resolved through the invoice (ad-hoc invoices name a tenant customer directly, subscription invoices name a product enrollment). Present only on the tenant-facing dashboard reads — GET /billing/payments and GET /billing/payments/{paymentID}. Null when the invoice has no resolvable customer.\n",
@@ -6837,7 +7824,7 @@ class PriceDimensionsValue(BaseModel):
 
 class PriceDimensions(BaseModel):
     """
-    Rates each value of one event metadata property on its own, e.g. tokens priced per AI model (preview `usage_dimensions`). Each listed value is rated alone, with its own tiers, and bills its own invoice line ("Tokens · gpt-4o"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line ("Tokens · other"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is "1", never "1.0").
+    Rates each value of one event metadata property on its own, e.g. tokens priced per AI model. Each listed value is rated alone, with its own tiers, and bills its own invoice line ("Tokens · gpt-4o"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line ("Tokens · other"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is "1", never "1.0").
 
     """
 
@@ -6864,7 +7851,7 @@ class PriceInput(BaseModel):
     )
     dimensions: Optional[PriceDimensions] = Field(
         None,
-        description="Splits the price by an event property. 403 `usage_dimensions_unavailable` until the Account has the `usage_dimensions` preview; 422 on `dimensions` when the split cannot be rated.\n",
+        description="Splits the price by an event property. 422 on `dimensions` when the split cannot be rated.\n",
     )
     meter_id: str = Field(
         ...,
@@ -7155,6 +8142,56 @@ class ServiceUseResult(BaseModel):
     )
     balance: ServiceUseBalance
     use: ServiceUse
+
+
+class SessionBootstrapRequest(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    accepted_documents: Optional[dict[str, str]] = Field(
+        None,
+        alias="acceptedDocuments",
+        description='Each `signupDocuments` kind and the version the person accepted, e.g. `{"supplier_agreement": "2026-10-17", "product_policy": "2026-10-17"}`.\n',
+    )
+    accepted_terms_version: Optional[str] = Field(
+        None,
+        alias="acceptedTermsVersion",
+        description="The Infi Terms version the operator accepted. Required on live for the first login and must equal `termsVersion` from `POST /auth/session/sync`; sending it is the acceptance. Ignored on sandbox and for a subject already attached.\n",
+    )
+    account_name: str = Field(
+        ..., alias="accountName", description="Display name for the new tenant"
+    )
+    attribution: Optional[SignupAttribution] = None
+    country: Optional[str] = Field(
+        None,
+        description="The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
+    )
+    heard_from: Optional[str] = Field(
+        None,
+        alias="heardFrom",
+        description="How the person heard of Infi. Optional; cut to 60 characters.",
+    )
+    sells: Optional[list[str]] = Field(
+        None,
+        description="What the business sells (the registration's kinds, e.g. `courses_training`), kept on the admission so the registration starts with it. Unknown kinds are dropped; never refuses the signup.\n",
+    )
+    signup_note: Optional[str] = Field(
+        None,
+        alias="signupNote",
+        description="What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.",
+    )
+    signup_source: Optional[str] = Field(
+        None,
+        alias="signupSource",
+        description="Partner or channel attribution (e.g. lovable, cli, web)",
+    )
+    slug: Optional[str] = Field(
+        None, description="URL-safe tenant slug; derived from accountName when omitted"
+    )
+    website: Optional[str] = Field(
+        None,
+        description="The business's site or profile. Optional; cut to 300 characters.",
+    )
 
 
 class SessionSyncResponse(BaseModel):
@@ -7599,6 +8636,10 @@ class CheckoutInteractionSnapshot(BaseModel):
     interaction_id: str = Field(
         ..., alias="interactionId", description="The checkout session's id."
     )
+    moonpay: Optional[MoonPayCheckout] = Field(
+        None,
+        description="The session's open MoonPay charge, so a reloaded page mounts the same widget.",
+    )
     next_poll_after_ms: Optional[int] = Field(
         None,
         alias="nextPollAfterMs",
@@ -7876,6 +8917,7 @@ class PaymentLinkView(BaseModel):
             PublicStripeElementsPaymentOption,
             PublicBankTransferPaymentOption,
             PublicCryptoPaymentOption,
+            PublicMoonPayPaymentOption,
         ]
     ] = Field(..., alias="paymentOptions")
     personal: Optional[PersonalLinkView] = None
@@ -7898,12 +8940,11 @@ class PaymentLinkView(BaseModel):
             "country_mismatch",
             "invoice_not_payable",
             "usage_needs_billing_cycle",
-            "usage_not_sold_by_link",
         ]
     ] = Field(
         None,
         alias="unavailableReason",
-        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
+        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
     )
     withdrawal_waiver: Optional[WithdrawalWaiver] = Field(
         None, alias="withdrawalWaiver"
@@ -7970,7 +9011,7 @@ class PriceOptionInput(BaseModel):
     commitment_amount: Optional[str] = Field(
         None,
         alias="commitmentAmount",
-        description='The least a usage or subscription option bills per period (#432), behind the `minimum_commitment` preview (403 `minimum_commitment_unavailable` without it). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and "" or "0" removes it.\n',
+        description='The least a usage or subscription option bills per period (#432). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and "" or "0" removes it.\n',
     )
     currency: Optional[str] = Field(
         None, description="ISO 4217 code. A physical product sells only in BRL."
@@ -8091,6 +9132,10 @@ class CheckoutSession(BaseModel):
         description="Card-on-file authorization the payer must accept. Present only when card is available and the invoice is still open. `version` is what the client must echo as `consentTextVersion` when charging with `saveInstrument`.\n",
     )
     merchant: CheckoutSessionMerchant
+    moonpay: Optional[MoonPayCheckout] = Field(
+        None,
+        description="The invoice's open MoonPay charge, so a reloaded page mounts the same widget. Absent when there is none.\n",
+    )
     payment_method: Optional[Literal["pix", "card"]] = Field(
         None,
         alias="paymentMethod",
@@ -8101,6 +9146,7 @@ class CheckoutSession(BaseModel):
             PublicStripeElementsPaymentOption,
             PublicBankTransferPaymentOption,
             PublicCryptoPaymentOption,
+            PublicMoonPayPaymentOption,
         ]
     ] = Field(..., alias="paymentOptions")
     purchase: Optional[
@@ -8122,12 +9168,11 @@ class CheckoutSession(BaseModel):
             "country_mismatch",
             "invoice_not_payable",
             "usage_needs_billing_cycle",
-            "usage_not_sold_by_link",
         ]
     ] = Field(
         None,
         alias="unavailableReason",
-        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
+        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
     )
     withdrawal_waiver: Optional[WithdrawalWaiver] = Field(
         None, alias="withdrawalWaiver"
@@ -8160,15 +9205,20 @@ class LinkCheckoutSession(BaseModel):
     card_enabled: bool = Field(..., alias="cardEnabled")
     crypto: Optional[CryptoInstructions] = Field(
         None,
-        description="The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount.",
+        description="The Order's open crypto attempt, so a buyer who resumes the session sees the same address and exact amount.",
     )
     expires_at: datetime = Field(..., alias="expiresAt")
     legal_seller: Optional[LegalSellerView] = Field(None, alias="legalSeller")
+    moonpay: Optional[MoonPayCheckout] = Field(
+        None,
+        description="The Order's open MoonPay charge (preview `moonpay_commerce`), so a buyer who resumes the session mounts the same widget.",
+    )
     payment_options: list[
         Union[
             PublicStripeElementsPaymentOption,
             PublicBankTransferPaymentOption,
             PublicCryptoPaymentOption,
+            PublicMoonPayPaymentOption,
         ]
     ] = Field(..., alias="paymentOptions")
     personal: Optional[PersonalLinkView] = None
@@ -8187,12 +9237,11 @@ class LinkCheckoutSession(BaseModel):
             "country_mismatch",
             "invoice_not_payable",
             "usage_needs_billing_cycle",
-            "usage_not_sold_by_link",
         ]
     ] = Field(
         None,
         alias="unavailableReason",
-        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
+        description="Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
     )
     withdrawal_waiver: Optional[WithdrawalWaiver] = Field(
         None, alias="withdrawalWaiver"
