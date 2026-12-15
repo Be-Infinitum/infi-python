@@ -8,6 +8,311 @@ from .._http import Channel, Request, Transport
 from . import models as m
 
 
+class AffiliatesResource:
+    def __init__(self, t: Transport) -> None:
+        self._t = t
+
+    def list_programs(
+        self,
+        *,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliatesListProgramsResponse:
+        """GET /v1/affiliate-programs (scope billing:read)
+
+        List the programs this business promotes
+        """
+        return cast("m.AffiliatesListProgramsResponse", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/affiliate-programs",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliatesListProgramsResponse},
+        ))
+
+    def list_earned_commissions(
+        self,
+        *,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliatesListEarnedCommissionsResponse:
+        """GET /v1/affiliate-programs/commissions (scope billing:read)
+
+        List commissions earned as an affiliate
+        """
+        return cast("m.AffiliatesListEarnedCommissionsResponse", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/affiliate-programs/commissions",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliatesListEarnedCommissionsResponse},
+        ))
+
+    def apply(
+        self,
+        *,
+        path: Union[m.AffiliatesApplyPath, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliateMembership:
+        """POST /v1/affiliate-programs/{slug}/apply (scope billing:write)
+
+        Apply to another business's affiliate program
+        """
+        return cast("m.AffiliateMembership", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/affiliate-programs/{slug}/apply",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliateMembership},
+        ))
+
+    def list(
+        self,
+        *,
+        query: Optional[Union[m.AffiliatesListQuery, Mapping[str, Any]]] = None,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliatesListResponse:
+        """GET /v1/affiliates (scope billing:read)
+
+        List affiliates
+        """
+        return cast("m.AffiliatesListResponse", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/affiliates",
+                path_params=None,
+                query=query,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliatesListResponse},
+        ))
+
+    def list_commissions(
+        self,
+        *,
+        query: Optional[Union[m.AffiliatesListCommissionsQuery, Mapping[str, Any]]] = None,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliatesListCommissionsResponse:
+        """GET /v1/affiliates/commissions (scope billing:read)
+
+        List what sales paid affiliates
+        """
+        return cast("m.AffiliatesListCommissionsResponse", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/affiliates/commissions",
+                path_params=None,
+                query=query,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliatesListCommissionsResponse},
+        ))
+
+    def get_program(
+        self,
+        *,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliateProgram:
+        """GET /v1/affiliates/program (scope billing:read)
+
+        Read the affiliate program
+        """
+        return cast("m.AffiliateProgram", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/affiliates/program",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliateProgram},
+        ))
+
+    def set_program(
+        self,
+        *,
+        body: Union[m.AffiliateProgram, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliateProgram:
+        """PUT /v1/affiliates/program (scope billing:write)
+
+        Replace the affiliate program
+        """
+        return cast("m.AffiliateProgram", self._t.request(
+            Request(
+                method="PUT",
+                path="/v1/affiliates/program",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliateProgram},
+        ))
+
+    def get(
+        self,
+        *,
+        path: Union[m.AffiliatesGetPath, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.AffiliateDetail:
+        """GET /v1/affiliates/{affiliateId} (scope billing:read)
+
+        Get an affiliate
+        """
+        return cast("m.AffiliateDetail", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/affiliates/{affiliateId}",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.AffiliateDetail},
+        ))
+
+    def set_commission(
+        self,
+        *,
+        path: Union[m.AffiliatesSetCommissionPath, Mapping[str, Any]],
+        body: Union[m.AffiliatesSetCommissionBody, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.StoreAffiliate:
+        """PUT /v1/affiliates/{affiliateId}/commission (scope billing:write)
+
+        Set an affiliate's own rate
+        """
+        return cast("m.StoreAffiliate", self._t.request(
+            Request(
+                method="PUT",
+                path="/v1/affiliates/{affiliateId}/commission",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.StoreAffiliate},
+        ))
+
+    def decide(
+        self,
+        *,
+        path: Union[m.AffiliatesDecidePath, Mapping[str, Any]],
+        body: Union[m.AffiliatesDecideBody, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.StoreAffiliate:
+        """POST /v1/affiliates/{affiliateId}/decision (scope billing:write)
+
+        Decide on an affiliate
+        """
+        return cast("m.StoreAffiliate", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/affiliates/{affiliateId}/decision",
+                path_params=path,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.StoreAffiliate},
+        ))
+
+
+class CatalogResource:
+    def __init__(self, t: Transport) -> None:
+        self._t = t
+
+    def read(
+        self,
+        *,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.CatalogRead:
+        """GET /v1/catalog (scope config:read)
+
+        Read the catalog
+        """
+        return cast("m.CatalogRead", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/catalog",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.CatalogRead},
+        ))
+
+
 class CheckoutsResource:
     def __init__(self, t: Transport) -> None:
         self._t = t
@@ -298,6 +603,33 @@ class CustomersResource:
             responses={201: m.CustomersCreateResponse},
         ))
 
+    def create_lead(
+        self,
+        *,
+        body: Union[m.CustomersCreateLeadBody, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.Customer:
+        """POST /v1/customers/leads (scope customers:write)
+
+        Create a customer without a product
+        """
+        return cast("m.Customer", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/customers/leads",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={201: m.Customer},
+        ))
+
     def get(
         self,
         *,
@@ -472,6 +804,33 @@ class LinksResource:
     def __init__(self, t: Transport) -> None:
         self._t = t
 
+    def create(
+        self,
+        *,
+        body: Union[m.LinksCreateBody, Mapping[str, Any]],
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.PaymentLinkCreated:
+        """POST /v1/links (scope links:write)
+
+        Create a reusable checkout link for a product
+        """
+        return cast("m.PaymentLinkCreated", self._t.request(
+            Request(
+                method="POST",
+                path="/v1/links",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=body,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={201: m.PaymentLinkCreated},
+        ))
+
     def get_draft(
         self,
         *,
@@ -587,6 +946,33 @@ class PaymentsResource:
             responses={200: m.PaymentList},
         ))
 
+    def summarize(
+        self,
+        *,
+        query: Optional[Union[m.PaymentsSummarizeQuery, Mapping[str, Any]]] = None,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.SalesSummary:
+        """GET /v1/payments/summary (scope payments:read)
+
+        Sum up sales in a period
+        """
+        return cast("m.SalesSummary", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/payments/summary",
+                path_params=None,
+                query=query,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.SalesSummary},
+        ))
+
     def get(
         self,
         *,
@@ -612,6 +998,37 @@ class PaymentsResource:
                 channel=channel,
             ),
             responses={200: m.Payment},
+        ))
+
+
+class PayoutsResource:
+    def __init__(self, t: Transport) -> None:
+        self._t = t
+
+    def status(
+        self,
+        *,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.PayoutStatus:
+        """GET /v1/payouts (scope account:admin)
+
+        Read what the business is owed and its latest payouts
+        """
+        return cast("m.PayoutStatus", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/payouts",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.PayoutStatus},
         ))
 
 
@@ -783,6 +1200,37 @@ class ProductsResource:
                 channel=channel,
             ),
             responses={200: m.PresignDeliverableResponse},
+        ))
+
+
+class ReceivingResource:
+    def __init__(self, t: Transport) -> None:
+        self._t = t
+
+    def status(
+        self,
+        *,
+        idempotency_key: Optional[str] = None,
+        if_match: Optional[str] = None,
+        channel: Optional[Channel] = None,
+    ) -> m.ReceivingStatus:
+        """GET /v1/receiving (scope account:admin)
+
+        Read where the business registration stands
+        """
+        return cast("m.ReceivingStatus", self._t.request(
+            Request(
+                method="GET",
+                path="/v1/receiving",
+                path_params=None,
+                query=None,
+                headers=None,
+                body=None,
+                idempotency_key=idempotency_key,
+                if_match=if_match,
+                channel=channel,
+            ),
+            responses={200: m.ReceivingStatus},
         ))
 
 
@@ -1047,6 +1495,8 @@ class WebhooksResource:
 
 class Resources:
     def __init__(self, t: Transport) -> None:
+        self.affiliates = AffiliatesResource(t)
+        self.catalog = CatalogResource(t)
         self.checkouts = CheckoutsResource(t)
         self.config = ConfigResource(t)
         self.customer_sessions = CustomerSessionsResource(t)
@@ -1054,13 +1504,26 @@ class Resources:
         self.licenses = LicensesResource(t)
         self.links = LinksResource(t)
         self.payments = PaymentsResource(t)
+        self.payouts = PayoutsResource(t)
         self.products = ProductsResource(t)
+        self.receiving = ReceivingResource(t)
         self.subscriptions = SubscriptionsResource(t)
         self.usage = UsageResource(t)
         self.webhooks = WebhooksResource(t)
 
 
 OPERATIONS = [
+    {'operation_id': 'affiliates_list_programs', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'list_programs', 'http_method': 'GET', 'path': '/v1/affiliate-programs', 'scope': 'billing:read'},
+    {'operation_id': 'affiliates_list_earned_commissions', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'list_earned_commissions', 'http_method': 'GET', 'path': '/v1/affiliate-programs/commissions', 'scope': 'billing:read'},
+    {'operation_id': 'affiliates_apply', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'apply', 'http_method': 'POST', 'path': '/v1/affiliate-programs/{slug}/apply', 'scope': 'billing:write'},
+    {'operation_id': 'affiliates_list', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'list', 'http_method': 'GET', 'path': '/v1/affiliates', 'scope': 'billing:read'},
+    {'operation_id': 'affiliates_list_commissions', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'list_commissions', 'http_method': 'GET', 'path': '/v1/affiliates/commissions', 'scope': 'billing:read'},
+    {'operation_id': 'affiliates_get_program', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'get_program', 'http_method': 'GET', 'path': '/v1/affiliates/program', 'scope': 'billing:read'},
+    {'operation_id': 'affiliates_set_program', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'set_program', 'http_method': 'PUT', 'path': '/v1/affiliates/program', 'scope': 'billing:write'},
+    {'operation_id': 'affiliates_get', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'get', 'http_method': 'GET', 'path': '/v1/affiliates/{affiliateId}', 'scope': 'billing:read'},
+    {'operation_id': 'affiliates_set_commission', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'set_commission', 'http_method': 'PUT', 'path': '/v1/affiliates/{affiliateId}/commission', 'scope': 'billing:write'},
+    {'operation_id': 'affiliates_decide', 'tag': 'affiliates', 'property': 'affiliates', 'method': 'decide', 'http_method': 'POST', 'path': '/v1/affiliates/{affiliateId}/decision', 'scope': 'billing:write'},
+    {'operation_id': 'catalog_read', 'tag': 'catalog', 'property': 'catalog', 'method': 'read', 'http_method': 'GET', 'path': '/v1/catalog', 'scope': 'config:read'},
     {'operation_id': 'checkouts_create', 'tag': 'checkouts', 'property': 'checkouts', 'method': 'create', 'http_method': 'POST', 'path': '/v1/checkouts', 'scope': 'invoices:write'},
     {'operation_id': 'checkouts_get', 'tag': 'checkouts', 'property': 'checkouts', 'method': 'get', 'http_method': 'GET', 'path': '/v1/checkouts/{checkoutId}', 'scope': 'invoices:read'},
     {'operation_id': 'config_pull', 'tag': 'config', 'property': 'config', 'method': 'pull', 'http_method': 'GET', 'path': '/v1/config', 'scope': 'config:read'},
@@ -1071,23 +1534,28 @@ OPERATIONS = [
     {'operation_id': 'customer_sessions_verify', 'tag': 'customer_sessions', 'property': 'customer_sessions', 'method': 'verify', 'http_method': 'GET', 'path': '/v1/customer-sessions/verify', 'scope': 'billing:read'},
     {'operation_id': 'customers_list', 'tag': 'customers', 'property': 'customers', 'method': 'list', 'http_method': 'GET', 'path': '/v1/customers', 'scope': 'customers:read'},
     {'operation_id': 'customers_create', 'tag': 'customers', 'property': 'customers', 'method': 'create', 'http_method': 'POST', 'path': '/v1/customers', 'scope': 'customers:write'},
+    {'operation_id': 'customers_create_lead', 'tag': 'customers', 'property': 'customers', 'method': 'create_lead', 'http_method': 'POST', 'path': '/v1/customers/leads', 'scope': 'customers:write'},
     {'operation_id': 'customers_get', 'tag': 'customers', 'property': 'customers', 'method': 'get', 'http_method': 'GET', 'path': '/v1/customers/{customerId}', 'scope': 'customers:read'},
     {'operation_id': 'customers_get_wallet', 'tag': 'customers', 'property': 'customers', 'method': 'get_wallet', 'http_method': 'GET', 'path': '/v1/customers/{enrollmentId}/wallet', 'scope': 'customers:read'},
     {'operation_id': 'customers_credit_wallet', 'tag': 'customers', 'property': 'customers', 'method': 'credit_wallet', 'http_method': 'POST', 'path': '/v1/customers/{enrollmentId}/wallet/credit', 'scope': 'customers:write'},
     {'operation_id': 'licenses_activate', 'tag': 'licenses', 'property': 'licenses', 'method': 'activate', 'http_method': 'POST', 'path': '/v1/licenses/activate', 'scope': 'licenses:write'},
     {'operation_id': 'licenses_deactivate', 'tag': 'licenses', 'property': 'licenses', 'method': 'deactivate', 'http_method': 'POST', 'path': '/v1/licenses/deactivate', 'scope': 'licenses:write'},
     {'operation_id': 'licenses_validate', 'tag': 'licenses', 'property': 'licenses', 'method': 'validate', 'http_method': 'POST', 'path': '/v1/licenses/validate', 'scope': 'licenses:write'},
+    {'operation_id': 'links_create', 'tag': 'links', 'property': 'links', 'method': 'create', 'http_method': 'POST', 'path': '/v1/links', 'scope': 'links:write'},
     {'operation_id': 'links_get_draft', 'tag': 'links', 'property': 'links', 'method': 'get_draft', 'http_method': 'GET', 'path': '/v1/links/drafts/{draftKey}', 'scope': 'links:write'},
     {'operation_id': 'links_save_draft', 'tag': 'links', 'property': 'links', 'method': 'save_draft', 'http_method': 'PUT', 'path': '/v1/links/drafts/{draftKey}', 'scope': 'links:write'},
     {'operation_id': 'links_publish_draft', 'tag': 'links', 'property': 'links', 'method': 'publish_draft', 'http_method': 'POST', 'path': '/v1/links/drafts/{draftKey}/publish', 'scope': 'links:write'},
     {'operation_id': 'payments_list', 'tag': 'payments', 'property': 'payments', 'method': 'list', 'http_method': 'GET', 'path': '/v1/payments', 'scope': 'payments:read'},
+    {'operation_id': 'payments_summarize', 'tag': 'payments', 'property': 'payments', 'method': 'summarize', 'http_method': 'GET', 'path': '/v1/payments/summary', 'scope': 'payments:read'},
     {'operation_id': 'payments_get', 'tag': 'payments', 'property': 'payments', 'method': 'get', 'http_method': 'GET', 'path': '/v1/payments/{paymentId}', 'scope': 'payments:read'},
+    {'operation_id': 'payouts_status', 'tag': 'payouts', 'property': 'payouts', 'method': 'status', 'http_method': 'GET', 'path': '/v1/payouts', 'scope': 'account:admin'},
     {'operation_id': 'products_get_draft', 'tag': 'products', 'property': 'products', 'method': 'get_draft', 'http_method': 'GET', 'path': '/v1/products/drafts/{draftKey}', 'scope': 'products:write'},
     {'operation_id': 'products_save_draft', 'tag': 'products', 'property': 'products', 'method': 'save_draft', 'http_method': 'PUT', 'path': '/v1/products/drafts/{draftKey}', 'scope': 'products:write'},
     {'operation_id': 'products_publish_draft', 'tag': 'products', 'property': 'products', 'method': 'publish_draft', 'http_method': 'POST', 'path': '/v1/products/drafts/{draftKey}/publish', 'scope': 'products:write'},
     {'operation_id': 'products_get_deliverable', 'tag': 'products', 'property': 'products', 'method': 'get_deliverable', 'http_method': 'GET', 'path': '/v1/products/{productId}/deliverable', 'scope': 'products:write'},
     {'operation_id': 'products_set_deliverable', 'tag': 'products', 'property': 'products', 'method': 'set_deliverable', 'http_method': 'PUT', 'path': '/v1/products/{productId}/deliverable', 'scope': 'products:write'},
     {'operation_id': 'products_create_deliverable_upload', 'tag': 'products', 'property': 'products', 'method': 'create_deliverable_upload', 'http_method': 'POST', 'path': '/v1/products/{productId}/deliverable/upload', 'scope': 'products:write'},
+    {'operation_id': 'receiving_status', 'tag': 'receiving', 'property': 'receiving', 'method': 'status', 'http_method': 'GET', 'path': '/v1/receiving', 'scope': 'account:admin'},
     {'operation_id': 'subscriptions_list', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'list', 'http_method': 'GET', 'path': '/v1/subscriptions', 'scope': 'subscriptions:read'},
     {'operation_id': 'subscriptions_get', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'get', 'http_method': 'GET', 'path': '/v1/subscriptions/{subscriptionId}', 'scope': 'subscriptions:read'},
     {'operation_id': 'subscriptions_cancel', 'tag': 'subscriptions', 'property': 'subscriptions', 'method': 'cancel', 'http_method': 'POST', 'path': '/v1/subscriptions/{subscriptionId}/cancel', 'scope': 'subscriptions:write'},
