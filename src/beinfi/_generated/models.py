@@ -713,7 +713,7 @@ class CheckoutChargeRequest(BaseModel):
     withdrawal_waiver: Optional[bool] = Field(
         None,
         alias="withdrawalWaiver",
-        description="The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.\n",
+        description="The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.\n",
     )
 
 
@@ -1971,6 +1971,52 @@ class LinkCheckoutSessionCoupon(BaseModel):
     )
 
 
+class LinkPerformanceDaily(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    sales: int
+    visits: int
+
+
+class LinkPerformanceLinks(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    buyers: int
+    converted: int
+    gross: dict[str, str]
+    sales: int
+    visits: int
+
+
+class LinkPerformanceRecentItem(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str
+    currency: str
+    email: Optional[str]
+    invoice_id: str = Field(
+        ...,
+        alias="invoiceId",
+        description="An invoice's id. Starts with `inv_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["inv_6yi30EKotIwGHZdePSdsFc"],
+        pattern="^inv_[0-9A-Za-z]{22}$",
+    )
+    paid_at: datetime = Field(..., alias="paidAt")
+
+
+class LinkPerformance(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    daily: dict[str, LinkPerformanceDaily]
+    links: dict[str, LinkPerformanceLinks]
+    recent: list[LinkPerformanceRecentItem]
+    since: date_aliased
+
+
 class LinksGetDraftPath(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -2140,7 +2186,12 @@ class MorAdmissionViewKyc(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    status: Optional[Literal["skipped", "pending", "passed", "failed"]]
+    status: Optional[Literal["skipped", "pending", "passed", "failed", "waived"]] = (
+        Field(
+            ...,
+            description="`waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).",
+        )
+    )
 
 
 class MorAdmissionView1(BaseModel):
@@ -2295,7 +2346,16 @@ class MorRegistration(BaseModel):
     description: Optional[str] = Field(
         None, description="What the business does and sells.", max_length=1000
     )
-    document: str = Field(..., max_length=40, min_length=3)
+    document: str = Field(
+        ...,
+        description="Empty only with `documentPending` (a company still being opened); otherwise 3 to 40 characters.",
+        max_length=40,
+    )
+    document_pending: Optional[bool] = Field(
+        None,
+        alias="documentPending",
+        description="A company still being opened, with no document yet (ADR 0063, amended 2026-12-15). `document` is then empty. Such a registration is submitted only with an access code (422 `document` otherwise); Infi's team fills the document in later. Omitted when false.\n",
+    )
     email: Optional[str] = Field(
         None,
         description="Contact e-mail of a registration saved before 2026-11-18; no longer asked.",
@@ -4432,18 +4492,24 @@ class WebhookSubscription(BaseModel):
 
 class WithdrawalWaiver(BaseModel):
     """
-    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
+    Present when the charge needs the buyer to waive withdrawal (plan 6f). The waiver is in the pay button (`wd-v3`, 2026-12-16): the page labels the button `buttonLabel`, shows `summary` under it, opens `text` (the full wording) from the right of withdrawal it names, and sends the charge with `withdrawalWaiver: true` when the button is clicked, before confirming the payment. In Portuguese (`wd-v3`) for a buyer from Brazil or of unknown country, in English (`wd-v3-en`) for any other. The Order records `summary` and `text`. Older Orders keep `wd-v1` or `wd-v2`.
 
     """
 
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    button_label: Optional[str] = Field(
+        None,
+        alias="buttonLabel",
+        description="The pay button's label.",
+        examples=["Pagar e acessar agora"],
+    )
     summary: Optional[str] = Field(
-        None, description="The short line beside the box (wd-v2 only)."
+        None, description="The line under the pay button; it names `buttonLabel`."
     )
     text: str
-    version: str = Field(..., examples=["wd-v1"])
+    version: str = Field(..., examples=["wd-v3"])
 
 
 class AccessGrant(BaseModel):
