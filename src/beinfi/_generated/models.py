@@ -713,7 +713,7 @@ class CheckoutChargeRequest(BaseModel):
     withdrawal_waiver: Optional[bool] = Field(
         None,
         alias="withdrawalWaiver",
-        description="The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.\n",
+        description="The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.\n",
     )
 
 
@@ -745,6 +745,11 @@ class CheckoutInteractionSnapshotCodeChallenge(BaseModel):
 
 
 class CheckoutInteractionSnapshotTotal(BaseModel):
+    """
+    What the charge asks for today, as `totals.total` of LinkCheckoutSession: the session's coupon already taken off, zero on a free trial or a usage option. While the purchase cannot take a payment (no buyer country yet, for one), the option's price.
+
+    """
+
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -800,7 +805,7 @@ class CheckoutRecovery(BaseModel):
     coupon_code: Optional[str] = Field(
         None,
         alias="couponCode",
-        description="The coupon the second reminder offered, still applicable.",
+        description="The coupon the second reminder offered, still applicable; otherwise the one the session holds while it has no Order.\n",
     )
     email: Optional[str] = None
     live: bool = Field(
@@ -862,6 +867,24 @@ class CheckoutSessionMerchant(BaseModel):
     )
     name: str
     slug: str
+
+
+class CheckoutSessionCoupon(BaseModel):
+    """
+    The coupon a payment-link session holds, or the one its Order was priced with. Absent when there is none. `totals` already count it.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+    code: str = Field(..., examples=["PROMO10"])
+    discount: str = Field(
+        ...,
+        description="What it takes off today's total; 0.00 when nothing is due today.",
+        examples=["10.00"],
+    )
 
 
 class CheckoutTotals(BaseModel):
@@ -1762,23 +1785,6 @@ class InvoicePurchase3(BaseModel):
     revision: int = Field(..., ge=0)
 
 
-class InvoiceRefData(BaseModel):
-    """
-    Body of invoice.voided and invoice.uncollectible.
-    """
-
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    invoice_id: str = Field(
-        ...,
-        alias="invoiceId",
-        description="An invoice's id. Starts with `inv_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
-        examples=["inv_6yi30EKotIwGHZdePSdsFc"],
-        pattern="^inv_[0-9A-Za-z]{22}$",
-    )
-
-
 class KycVerification(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -1965,10 +1971,60 @@ class LinkCheckoutSessionCoupon(BaseModel):
     )
     currency: str = Field(..., examples=["BRL"])
     discount: str = Field(..., examples=["10.00"])
-    subtotal: str = Field(..., examples=["100.00"])
+    subtotal: str = Field(
+        ...,
+        description="What is due today before the coupon; 0.00 on a free trial or a usage option.",
+        examples=["100.00"],
+    )
     total: str = Field(
         ..., description="What the buyer will be charged.", examples=["90.00"]
     )
+
+
+class LinkPerformanceDaily(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    sales: int
+    visits: int
+
+
+class LinkPerformanceLinks(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    buyers: int
+    converted: int
+    gross: dict[str, str]
+    sales: int
+    visits: int
+
+
+class LinkPerformanceRecentItem(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount: str
+    currency: str
+    email: Optional[str]
+    invoice_id: str = Field(
+        ...,
+        alias="invoiceId",
+        description="An invoice's id. Starts with `inv_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["inv_6yi30EKotIwGHZdePSdsFc"],
+        pattern="^inv_[0-9A-Za-z]{22}$",
+    )
+    paid_at: datetime = Field(..., alias="paidAt")
+
+
+class LinkPerformance(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    daily: dict[str, LinkPerformanceDaily]
+    links: dict[str, LinkPerformanceLinks]
+    recent: list[LinkPerformanceRecentItem]
+    since: date_aliased
 
 
 class LinksGetDraftPath(BaseModel):
@@ -2140,7 +2196,12 @@ class MorAdmissionViewKyc(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    status: Optional[Literal["skipped", "pending", "passed", "failed"]]
+    status: Optional[Literal["skipped", "pending", "passed", "failed", "waived"]] = (
+        Field(
+            ...,
+            description="`waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).",
+        )
+    )
 
 
 class MorAdmissionView1(BaseModel):
@@ -2295,7 +2356,16 @@ class MorRegistration(BaseModel):
     description: Optional[str] = Field(
         None, description="What the business does and sells.", max_length=1000
     )
-    document: str = Field(..., max_length=40, min_length=3)
+    document: str = Field(
+        ...,
+        description="Empty only with `documentPending` (a company still being opened); otherwise 3 to 40 characters.",
+        max_length=40,
+    )
+    document_pending: Optional[bool] = Field(
+        None,
+        alias="documentPending",
+        description="A company still being opened, with no document yet (ADR 0063, amended 2026-12-15). `document` is then empty. Such a registration is submitted only with an access code (422 `document` otherwise); Infi's team fills the document in later. Omitted when false.\n",
+    )
     email: Optional[str] = Field(
         None,
         description="Contact e-mail of a registration saved before 2026-11-18; no longer asked.",
@@ -2829,7 +2899,7 @@ class PortalBalance(BaseModel):
     buy_url: Optional[str] = Field(
         None,
         alias="buyUrl",
-        description="Path of the public checkout where the buyer can buy more of this balance: /pay/{slug}/links/{token}, the store's active link to a credit package granting this meter. Absent when the store sells none.",
+        description="Full address of the public checkout where the buyer can buy more of this balance: the store's active link to a credit package granting this meter. Absent when the store sells none.",
     )
     consumed_last_period: str = Field(
         ...,
@@ -2887,29 +2957,6 @@ class PortalDownload(BaseModel):
     revoked_at: Optional[datetime] = Field(None, alias="revokedAt")
     revoked_reason: Optional[str] = Field(None, alias="revokedReason")
     url: Optional[str] = Field(None, description="Absent when revoked.")
-
-
-class PortalOpenInvoice(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    amount_due: str = Field(..., alias="amountDue", description="Decimal.")
-    currency: str
-    description: str
-    due_date: Optional[datetime] = Field(None, alias="dueDate")
-    id: str = Field(
-        ...,
-        description="An invoice's id. Starts with `inv_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
-        examples=["inv_6yi30EKotIwGHZdePSdsFc"],
-        pattern="^inv_[0-9A-Za-z]{22}$",
-    )
-    number: Optional[str] = None
-    pay_url: str = Field(
-        ...,
-        alias="payUrl",
-        description="Path of the public checkout for this invoice: /pay/{slug}/invoices/{id}.",
-    )
-    total: str = Field(..., description="Decimal.")
 
 
 class PortalOrderGuarantee(BaseModel):
@@ -3279,6 +3326,11 @@ class PublicPaymentStatus(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
+    download_url: Optional[str] = Field(
+        None,
+        alias="downloadUrl",
+        description="Where the buyer downloads what this payment bought. Whoever holds it downloads the product. Only the checkout session's payment status carries it, to the page that opened the session and sends its `X-Checkout-Download-Secret`, while the payment is `confirmed` and for one hour after it; an invoice's payment status never does, because an invoice's address is shared as a receipt. Absent when the product has nothing to download or the access was revoked.\n",
+    )
     id: str = Field(
         ...,
         description="A payment's id. Starts with `pay_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
@@ -3415,6 +3467,14 @@ class PublishVersionRequest(BaseModel):
         True,
         description="True (or omitted) makes this the product's default version. False publishes it as an offer, sellable only by a link that names it.\n",
     )
+
+
+class PurchasesSession(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    expires_at: datetime = Field(..., alias="expiresAt")
+    masked_email: str = Field(..., alias="maskedEmail", examples=["a***@example.com"])
 
 
 class PutDeliverableRequest(BaseModel):
@@ -4432,18 +4492,24 @@ class WebhookSubscription(BaseModel):
 
 class WithdrawalWaiver(BaseModel):
     """
-    Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
+    Present when the charge needs the buyer to waive withdrawal (plan 6f). The waiver is in the pay button (`wd-v3`, 2026-12-16): the page labels the button `buttonLabel`, shows `summary` under it, opens `text` (the full wording) from the right of withdrawal it names, and sends the charge with `withdrawalWaiver: true` when the button is clicked, before confirming the payment. In Portuguese (`wd-v3`) for a buyer from Brazil or of unknown country, in English (`wd-v3-en`) for any other. The Order records `summary` and `text`. Older Orders keep `wd-v1` or `wd-v2`.
 
     """
 
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    button_label: Optional[str] = Field(
+        None,
+        alias="buttonLabel",
+        description="The pay button's label.",
+        examples=["Pagar e acessar agora"],
+    )
     summary: Optional[str] = Field(
-        None, description="The short line beside the box (wd-v2 only)."
+        None, description="The line under the pay button; it names `buttonLabel`."
     )
     text: str
-    version: str = Field(..., examples=["wd-v1"])
+    version: str = Field(..., examples=["wd-v3"])
 
 
 class AccessGrant(BaseModel):
@@ -5519,6 +5585,34 @@ class InvoiceAmountData(BaseModel):
     total: str = Field(..., description="Decimal string.")
 
 
+class InvoiceRefData(BaseModel):
+    """
+    Body of invoice.voided and invoice.uncollectible. The optional fields come only with an invoice.uncollectible Infi raised itself, for a bill unpaid long past its due date.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    currency: Optional[str] = None
+    ended_subscription_ids: Optional[list[SubscriptionId]] = Field(
+        None,
+        alias="endedSubscriptionIds",
+        description="The subscriptions that ended with this bill. Absent when it ended none: a one-off bill, or subscriptions already canceled.\n",
+    )
+    invoice_id: str = Field(
+        ...,
+        alias="invoiceId",
+        description="An invoice's id. Starts with `inv_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["inv_6yi30EKotIwGHZdePSdsFc"],
+        pattern="^inv_[0-9A-Za-z]{22}$",
+    )
+    reason: Optional[Literal["past_due"]] = Field(
+        None, description="Why Infi gave the bill up."
+    )
+    total: Optional[str] = Field(None, description="Decimal string. What was given up.")
+
+
 class KeyAccess(BaseModel):
     """
     One key as a person holds it, every grant folded. `past_due` still has access, with a warning. `since` is when the earliest live grant started.
@@ -6050,6 +6144,36 @@ class PlanChangedData(BaseModel):
     to: PlanIdentity
 
 
+class PortalOpenInvoice(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    amount_due: str = Field(..., alias="amountDue", description="Decimal.")
+    currency: str
+    description: str
+    due_date: Optional[datetime] = Field(None, alias="dueDate")
+    id: str = Field(
+        ...,
+        description="An invoice's id. Starts with `inv_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["inv_6yi30EKotIwGHZdePSdsFc"],
+        pattern="^inv_[0-9A-Za-z]{22}$",
+    )
+    number: Optional[str] = None
+    pay_url: str = Field(
+        ...,
+        alias="payUrl",
+        description="The public checkout of this invoice: the path /pay/{slug}/invoices/{id}, or the page's full address in `StorePurchases`.",
+    )
+    subscription_id: Optional[str] = Field(
+        None,
+        alias="subscriptionId",
+        description="A subscription's id. Starts with `sub_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
+        examples=["sub_2Kp7rWqT0aLm4XcVb8NzJe"],
+        pattern="^sub_[0-9A-Za-z]{22}$",
+    )
+    total: str = Field(..., description="Decimal.")
+
+
 class PortalOrder(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -6081,6 +6205,7 @@ class PortalSubscription(BaseModel):
     cancel_at_period_end: bool = Field(..., alias="cancelAtPeriodEnd")
     canceled_at: Optional[datetime] = Field(None, alias="canceledAt")
     card: Optional[PortalCard] = None
+    currency: Optional[str] = None
     id: str = Field(
         ...,
         description="A subscription's id. Starts with `sub_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.",
@@ -6088,6 +6213,10 @@ class PortalSubscription(BaseModel):
         pattern="^sub_[0-9A-Za-z]{22}$",
     )
     next_billing_date: Optional[datetime] = Field(None, alias="nextBillingDate")
+    price: Optional[str] = Field(
+        None,
+        description="Decimal; what each period costs before usage. Absent when it is all usage.",
+    )
     product_name: str = Field(..., alias="productName")
     status: str
     usage: Optional[list[PortalUsageLine]] = Field(
@@ -6319,6 +6448,31 @@ class ProductTaxCategory(BaseModel):
     )
 
 
+class Purchase(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    cover_url: Optional[str] = Field(
+        None, alias="coverUrl", description="The product's first image."
+    )
+    downloads: list[PortalDownload]
+    id: str = Field(
+        ..., description="The order's, the subscription's, or the key's own id."
+    )
+    kind: Literal["one_time", "subscription"]
+    licenses: list[License]
+    orders: list[PortalOrder] = Field(
+        ..., description="Paid charges, newest first: one per period on a subscription."
+    )
+    product_names: list[str] = Field(
+        ...,
+        alias="productNames",
+        description="One per product; empty on a charge that names none.",
+    )
+    purchased_at: datetime = Field(..., alias="purchasedAt")
+    subscription: Optional[PortalSubscription] = None
+
+
 class ReceivingBalanceSummary(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -6447,6 +6601,25 @@ class SessionSyncResponse(BaseModel):
         None,
         alias="termsVersion",
         description="Live only, and only while `needsBootstrap` is true: the Infi Terms version the first live login must accept. Show that version and send it back as `acceptedTermsVersion` on `POST /auth/session/bootstrap`.\n",
+    )
+
+
+class StorePurchases(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    bills: list[PortalOpenInvoice] = Field(
+        ..., description="Open charges. `payUrl` is absolute here."
+    )
+    has_balances: bool = Field(..., alias="hasBalances")
+    has_payment_methods: bool = Field(..., alias="hasPaymentMethods")
+    name: str
+    purchases: list[Purchase]
+    slug: str
+    support_email: Optional[str] = Field(
+        None,
+        alias="supportEmail",
+        description="The store's published support address; absent when it has none.",
     )
 
 
@@ -6843,7 +7016,10 @@ class CheckoutInteractionSnapshot(BaseModel):
         ...,
         description="`payment_unknown` is a charge the provider never answered: keep asking, never charge again.\n",
     )
-    total: Optional[CheckoutInteractionSnapshotTotal] = None
+    total: Optional[CheckoutInteractionSnapshotTotal] = Field(
+        None,
+        description="What the charge asks for today, as `totals.total` of LinkCheckoutSession: the session's coupon already taken off, zero on a free trial or a usage option. While the purchase cannot take a payment (no buyer country yet, for one), the option's price.\n",
+    )
     unavailable_reason: Optional[str] = Field(
         None,
         alias="unavailableReason",
@@ -6998,6 +7174,11 @@ class PaymentLinkProduct(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    access_by_email: Optional[bool] = Field(
+        None,
+        alias="accessByEmail",
+        description="Once paid, Infi e-mails the buyer what opens the product: its download link or its license key. False, the merchant hands the access over.\n",
+    )
     billing_cycle: Optional[Literal["weekly", "monthly", "annual"]] = Field(
         None,
         alias="billingCycle",
@@ -7086,7 +7267,10 @@ class PaymentLinkView(BaseModel):
         description="Where the merchant sends the payer after paying, if set on the link.",
     )
     test_mode: bool = Field(..., alias="testMode")
-    totals: Optional[CheckoutTotals] = None
+    totals: Optional[CheckoutTotals] = Field(
+        None,
+        description="Absent while the buyer's country is unknown, as it is on the link's own read: the session's answer carries it (LinkCheckoutSession), zero on a free trial or a usage option.\n",
+    )
     unavailable_reason: Optional[
         Literal[
             "product_not_available",
@@ -7346,6 +7530,12 @@ class LinkCheckoutSession(BaseModel):
         description="The stored country; a resumed materialized purchase preserves its original value.",
     )
     card_enabled: bool = Field(..., alias="cardEnabled")
+    coupon: Optional[CheckoutSessionCoupon] = None
+    download_secret: Optional[str] = Field(
+        None,
+        alias="downloadSecret",
+        description="Reads the purchase's download once it is paid, sent back as `X-Checkout-Download-Secret`. Only on the 201 that opened the session, never on a resumed one; keep it in the page's memory.\n",
+    )
     expires_at: datetime = Field(..., alias="expiresAt")
     legal_seller: Optional[LegalSellerView] = Field(None, alias="legalSeller")
     moonpay: Optional[MoonPayCheckout] = Field(
@@ -7356,10 +7546,20 @@ class LinkCheckoutSession(BaseModel):
         Union[PublicStripeElementsPaymentOption, PublicMoonPayPaymentOption]
     ] = Field(..., alias="paymentOptions")
     product: PaymentLinkProduct
+    purchase_id: Optional[str] = Field(
+        None,
+        alias="purchaseId",
+        description="The session's Order, once a first charge made it. What the session sells, its coupon and its price are then fixed.\n",
+        examples=["inv_6yi30EKotIwGHZdePSdsFc"],
+        pattern="^inv_[0-9A-Za-z]{22}$",
+    )
     session_id: str = Field(..., alias="sessionId")
     status: Literal["open", "processing", "completed", "expired"]
     test_mode: bool = Field(..., alias="testMode")
-    totals: Optional[CheckoutTotals] = None
+    totals: Optional[CheckoutTotals] = Field(
+        None,
+        description="What the charge asks for today, with the session's coupon already taken off: zero on a free trial or a usage option. Once the Order exists, the Order's own.\n",
+    )
     unavailable_reason: Optional[
         Literal[
             "product_not_available",
