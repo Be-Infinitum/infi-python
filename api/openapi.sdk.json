@@ -16,9 +16,18 @@
     },
     "parameters": {
       "BuyerActionGrant": {
-        "description": "The single-use grant from `/portal/action-codes/verify`. Required on a code session; ignored for a `portal:write` merchant token.\n",
+        "description": "The single-use grant from `/portal/action-codes/verify`, asked for this action on this target. Required on a code session; ignored for a `portal:write` merchant token.\n",
         "in": "header",
         "name": "X-Buyer-Action-Grant",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "CheckoutDownloadSecret": {
+        "description": "The `downloadSecret` the session was opened with. The payment status carries `downloadUrl` only with it. Resuming, charging or acting on the session without it still works, and turns the download off on this page for good: the buyer gets the product by e-mail.\n",
+        "in": "header",
+        "name": "X-Checkout-Download-Secret",
         "required": false,
         "schema": {
           "type": "string"
@@ -2734,7 +2743,7 @@
             "type": "string"
           },
           "withdrawalWaiver": {
-            "description": "The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.\n",
+            "description": "The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.\n",
             "type": "boolean"
           }
         },
@@ -2902,6 +2911,7 @@
             "type": "string"
           },
           "total": {
+            "description": "What the charge asks for today, as `totals.total` of LinkCheckoutSession: the session's coupon already taken off, zero on a free trial or a usage option. While the purchase cannot take a payment (no buyer country yet, for one), the option's price.\n",
             "properties": {
               "amount": {
                 "description": "Decimal string.",
@@ -2993,7 +3003,7 @@
             "type": "string"
           },
           "couponCode": {
-            "description": "The coupon the second reminder offered, still applicable.",
+            "description": "The coupon the second reminder offered, still applicable; otherwise the one the session holds while it has no Order.\n",
             "type": "string"
           },
           "email": {
@@ -3202,6 +3212,26 @@
           "paymentId",
           "clientSecret",
           "publishableKey"
+        ],
+        "type": "object"
+      },
+      "CheckoutSessionCoupon": {
+        "additionalProperties": false,
+        "description": "The coupon a payment-link session holds, or the one its Order was priced with. Absent when there is none. `totals` already count it.\n",
+        "properties": {
+          "code": {
+            "example": "PROMO10",
+            "type": "string"
+          },
+          "discount": {
+            "description": "What it takes off today's total; 0.00 when nothing is due today.",
+            "example": "10.00",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "discount"
         ],
         "type": "object"
       },
@@ -5954,10 +5984,31 @@
         ]
       },
       "InvoiceRefData": {
-        "description": "Body of invoice.voided and invoice.uncollectible.",
+        "description": "Body of invoice.voided and invoice.uncollectible. The optional fields come only with an invoice.uncollectible Infi raised itself, for a bill unpaid long past its due date.\n",
         "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "endedSubscriptionIds": {
+            "description": "The subscriptions that ended with this bill. Absent when it ended none: a one-off bill, or subscriptions already canceled.\n",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionId"
+            },
+            "type": "array"
+          },
           "invoiceId": {
             "$ref": "#/components/schemas/InvoiceId"
+          },
+          "reason": {
+            "description": "Why Infi gave the bill up.",
+            "enum": [
+              "past_due"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "Decimal string. What was given up.",
+            "type": "string"
           }
         },
         "required": [
@@ -6454,6 +6505,13 @@
           "cardEnabled": {
             "type": "boolean"
           },
+          "coupon": {
+            "$ref": "#/components/schemas/CheckoutSessionCoupon"
+          },
+          "downloadSecret": {
+            "description": "Reads the purchase's download once it is paid, sent back as `X-Checkout-Download-Secret`. Only on the 201 that opened the session, never on a resumed one; keep it in the page's memory.\n",
+            "type": "string"
+          },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
@@ -6474,6 +6532,10 @@
           "product": {
             "$ref": "#/components/schemas/PaymentLinkProduct"
           },
+          "purchaseId": {
+            "$ref": "#/components/schemas/InvoiceId",
+            "description": "The session's Order, once a first charge made it. What the session sells, its coupon and its price are then fixed.\n"
+          },
           "sessionId": {
             "format": "uuid",
             "type": "string"
@@ -6491,7 +6553,8 @@
             "type": "boolean"
           },
           "totals": {
-            "$ref": "#/components/schemas/CheckoutTotals"
+            "$ref": "#/components/schemas/CheckoutTotals",
+            "description": "What the charge asks for today, with the session's coupon already taken off: zero on a free trial or a usage option. Once the Order exists, the Order's own.\n"
           },
           "unavailableReason": {
             "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
@@ -6540,6 +6603,7 @@
             "type": "string"
           },
           "subtotal": {
+            "description": "What is due today before the coupon; 0.00 on a free trial or a usage option.",
             "example": "100.00",
             "type": "string"
           },
@@ -6599,6 +6663,106 @@
           "status",
           "email",
           "expiresAt"
+        ],
+        "type": "object"
+      },
+      "LinkPerformance": {
+        "properties": {
+          "daily": {
+            "additionalProperties": {
+              "properties": {
+                "sales": {
+                  "type": "integer"
+                },
+                "visits": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "visits",
+                "sales"
+              ],
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "links": {
+            "additionalProperties": {
+              "properties": {
+                "buyers": {
+                  "type": "integer"
+                },
+                "converted": {
+                  "type": "integer"
+                },
+                "gross": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "sales": {
+                  "type": "integer"
+                },
+                "visits": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "visits",
+                "converted",
+                "buyers",
+                "sales",
+                "gross"
+              ],
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "recent": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "invoiceId": {
+                  "$ref": "#/components/schemas/InvoiceId"
+                },
+                "paidAt": {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "invoiceId",
+                "paidAt",
+                "email",
+                "currency",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "since": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "links",
+          "daily",
+          "recent"
         ],
         "type": "object"
       },
@@ -6982,11 +7146,13 @@
             "description": "The identity verification; status is null until the registration is submitted.",
             "properties": {
               "status": {
+                "description": "`waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).",
                 "enum": [
                   "skipped",
                   "pending",
                   "passed",
                   "failed",
+                  "waived",
                   null
                 ],
                 "type": [
@@ -7466,9 +7632,13 @@
             "type": "string"
           },
           "document": {
+            "description": "Empty only with `documentPending` (a company still being opened); otherwise 3 to 40 characters.",
             "maxLength": 40,
-            "minLength": 3,
             "type": "string"
+          },
+          "documentPending": {
+            "description": "A company still being opened, with no document yet (ADR 0063, amended 2026-12-15). `document` is then empty. Such a registration is submitted only with an access code (422 `document` otherwise); Infi's team fills the document in later. Omitted when false.\n",
+            "type": "boolean"
           },
           "email": {
             "description": "Contact e-mail of a registration saved before 2026-11-18; no longer asked.",
@@ -8267,6 +8437,10 @@
       },
       "PaymentLinkProduct": {
         "properties": {
+          "accessByEmail": {
+            "description": "Once paid, Infi e-mails the buyer what opens the product: its download link or its license key. False, the merchant hands the access over.\n",
+            "type": "boolean"
+          },
           "billingCycle": {
             "description": "Billing cycle of the same resolved version as price. Absent for a one-time offer.",
             "enum": [
@@ -8513,7 +8687,8 @@
             "type": "boolean"
           },
           "totals": {
-            "$ref": "#/components/schemas/CheckoutTotals"
+            "$ref": "#/components/schemas/CheckoutTotals",
+            "description": "Absent while the buyer's country is unknown, as it is on the link's own read: the session's answer carries it (LinkCheckoutSession), zero on a free trial or a usage option.\n"
           },
           "unavailableReason": {
             "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
@@ -9198,7 +9373,7 @@
             "type": "string"
           },
           "buyUrl": {
-            "description": "Path of the public checkout where the buyer can buy more of this balance: /pay/{slug}/links/{token}, the store's active link to a credit package granting this meter. Absent when the store sells none.",
+            "description": "Full address of the public checkout where the buyer can buy more of this balance: the store's active link to a credit package granting this meter. Absent when the store sells none.",
             "type": "string"
           },
           "consumedLastPeriod": {
@@ -9334,8 +9509,11 @@
             "type": "string"
           },
           "payUrl": {
-            "description": "Path of the public checkout for this invoice: /pay/{slug}/invoices/{id}.",
+            "description": "The public checkout of this invoice: the path /pay/{slug}/invoices/{id}, or the page's full address in `StorePurchases`.",
             "type": "string"
+          },
+          "subscriptionId": {
+            "$ref": "#/components/schemas/SubscriptionId"
           },
           "total": {
             "description": "Decimal.",
@@ -9593,11 +9771,18 @@
           "card": {
             "$ref": "#/components/schemas/PortalCard"
           },
+          "currency": {
+            "type": "string"
+          },
           "id": {
             "$ref": "#/components/schemas/SubscriptionId"
           },
           "nextBillingDate": {
             "format": "date-time",
+            "type": "string"
+          },
+          "price": {
+            "description": "Decimal; what each period costs before usage. Absent when it is all usage.",
             "type": "string"
           },
           "productName": {
@@ -10729,6 +10914,11 @@
         "additionalProperties": false,
         "description": "Safe public polling projection. It intentionally excludes PSP references, payer identity, decline details and transient browser-action material.\n",
         "properties": {
+          "downloadUrl": {
+            "description": "Where the buyer downloads what this payment bought. Whoever holds it downloads the product. Only the checkout session's payment status carries it, to the page that opened the session and sends its `X-Checkout-Download-Secret`, while the payment is `confirmed` and for one hour after it; an invoice's payment status never does, because an invoice's address is shared as a receipt. Absent when the product has nothing to download or the access was revoked.\n",
+            "format": "uri",
+            "type": "string"
+          },
           "id": {
             "$ref": "#/components/schemas/PaymentId"
           },
@@ -10963,6 +11153,85 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "Purchase": {
+        "properties": {
+          "coverUrl": {
+            "description": "The product's first image.",
+            "type": "string"
+          },
+          "downloads": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDownload"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The order's, the subscription's, or the key's own id.",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "one_time",
+              "subscription"
+            ],
+            "type": "string"
+          },
+          "licenses": {
+            "items": {
+              "$ref": "#/components/schemas/License"
+            },
+            "type": "array"
+          },
+          "orders": {
+            "description": "Paid charges, newest first: one per period on a subscription.",
+            "items": {
+              "$ref": "#/components/schemas/PortalOrder"
+            },
+            "type": "array"
+          },
+          "productNames": {
+            "description": "One per product; empty on a charge that names none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "purchasedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/PortalSubscription"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "productNames",
+          "purchasedAt",
+          "orders",
+          "downloads",
+          "licenses"
+        ],
+        "type": "object"
+      },
+      "PurchasesSession": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maskedEmail": {
+            "example": "a***@example.com",
+            "type": "string"
+          }
+        },
+        "required": [
+          "maskedEmail",
+          "expiresAt"
+        ],
         "type": "object"
       },
       "PutDeliverableRequest": {
@@ -12026,6 +12295,48 @@
           "clicks",
           "referrals",
           "appliedAt"
+        ],
+        "type": "object"
+      },
+      "StorePurchases": {
+        "properties": {
+          "bills": {
+            "description": "Open charges. `payUrl` is absolute here.",
+            "items": {
+              "$ref": "#/components/schemas/PortalOpenInvoice"
+            },
+            "type": "array"
+          },
+          "hasBalances": {
+            "type": "boolean"
+          },
+          "hasPaymentMethods": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purchases": {
+            "items": {
+              "$ref": "#/components/schemas/Purchase"
+            },
+            "type": "array"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "supportEmail": {
+            "description": "The store's published support address; absent when it has none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "purchases",
+          "bills",
+          "hasPaymentMethods",
+          "hasBalances"
         ],
         "type": "object"
       },
@@ -13685,17 +13996,22 @@
         "type": "object"
       },
       "WithdrawalWaiver": {
-        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.\n",
+        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f). The waiver is in the pay button (`wd-v3`, 2026-12-16): the page labels the button `buttonLabel`, shows `summary` under it, opens `text` (the full wording) from the right of withdrawal it names, and sends the charge with `withdrawalWaiver: true` when the button is clicked, before confirming the payment. In Portuguese (`wd-v3`) for a buyer from Brazil or of unknown country, in English (`wd-v3-en`) for any other. The Order records `summary` and `text`. Older Orders keep `wd-v1` or `wd-v2`.\n",
         "properties": {
+          "buttonLabel": {
+            "description": "The pay button's label.",
+            "example": "Pagar e acessar agora",
+            "type": "string"
+          },
           "summary": {
-            "description": "The short line beside the box (wd-v2 only).",
+            "description": "The line under the pay button; it names `buttonLabel`.",
             "type": "string"
           },
           "text": {
             "type": "string"
           },
           "version": {
-            "example": "wd-v1",
+            "example": "wd-v3",
             "type": "string"
           }
         },
@@ -13721,6 +14037,12 @@
         "description": "A browser-safe publishable key (`pk_live_...`) for client-side SDK calls.\n",
         "scheme": "bearer",
         "type": "http"
+      },
+      "purchasesCookie": {
+        "description": "The session of Minhas compras, every store's purchases (proposal 0116). Counts only on requests from the area's own page (exact `Origin`) and only without an `Authorization` header. At a store it reads and acts as that store's token for the same address; a store the address never bought at answers 404. It is not for a merchant's server or site: those use `buyerToken`.\n",
+        "in": "cookie",
+        "name": "__Host-infi_purchases",
+        "type": "apiKey"
       },
       "sessionAuth": {
         "bearerFormat": "JWT",
